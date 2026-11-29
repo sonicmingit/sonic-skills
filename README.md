@@ -54,7 +54,7 @@
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
 | sonic-svc-3D打印机状态 | [sonic-svc-printer-status](sonic-svc-printer-status/SKILL.md) | 通过 Home Assistant 查询拓竹 H2C 和 A1Mini 状态，结合摄像头截图分析并发送报告。 |
-| sonic-svc-耗材管理 | [sonic-svc-spoolman](sonic-svc-spoolman/SKILL.md) | 在 Spoolman 中查询或创建品牌、耗材和线轴，记录新购耗材的价格、重量与存放位置。 |
+| sonic-svc-耗材管理 | [sonic-svc-spoolman](sonic-svc-spoolman/SKILL.md) | 使用 Spoolman MCP 或开放 API 入库、补录采购与色值、记录耗材消耗及设备维护。 |
 
 ### ops：运行维护
 
