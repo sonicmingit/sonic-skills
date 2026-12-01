@@ -1,0 +1,4 @@
+interface:
+  display_name: "sonic-ops-T3配置同步"
+  short_description: "备份、恢复或同步 T3 Code 的应用配置，保存到指定目录。"
+  default_prompt: "请使用 $sonic-ops-T3配置同步 备份当前 T3 Code 配置。"

@@ -2,7 +2,7 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-11-17**。当前共 **17 个技能**。
+最后更新：**2026-12-01**。当前共 **18 个技能**。
 
 ## 分类与命名
 
@@ -12,7 +12,7 @@
 | `dev` | 4 | 应用或固件开发、移植与调试 |
 | `use` | 7 | 通用工具、外部平台和设备操作 |
 | `svc` | 2 | 自部署服务的业务操作 |
-| `ops` | 2 | 服务部署、升级、备份、恢复与排错 |
+| `ops` | 3 | 服务部署、升级、备份、恢复与排错 |
 
 - 英文目录：`sonic-类别-英文用途`，例如 `sonic-dev-watch5`。
 - 中文名称：`sonic-类别-中文用途`，例如 `sonic-dev-小米手表开发`。
@@ -62,6 +62,7 @@
 |---|---|---|
 | sonic-ops-规范部署 | [sonic-ops-deploy](sonic-ops-deploy/SKILL.md) | 生成或执行 Docker 部署，整理已有目录，保留实例配置与数据，处理代码更新、配置合并和失败恢复。 |
 | sonic-ops-飞书插件运维 | [sonic-ops-openclaw-lark](sonic-ops-openclaw-lark/SKILL.md) | 在官方自动升级失败时，备份并手动更新 OpenClaw 飞书插件，检查配置和升级结果。 |
+| sonic-ops-T3配置同步 | [sonic-ops-t3-config-sync](sonic-ops-t3-config-sync/SKILL.md) | 备份、恢复或同步 T3 Code 应用配置（账号、设置、MCP 服务器等）到指定目录，支持重装或换机后一键还原。 |
 
 ## 使用与同步
 
