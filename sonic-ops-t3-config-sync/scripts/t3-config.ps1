@@ -27,14 +27,14 @@ $ErrorActionPreference = 'Stop'
 # ---------- 路径与常量 ----------
 $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $SourceDir  = Join-Path $env:APPDATA 't3code-v2'
-$ConfigDir  = Join-Path $env:USERPROFILE '.config\t3-config-sync'
+$ConfigDir  = Join-Path $env:LOCALAPPDATA 't3-config-sync'
 $ConfigFile = Join-Path $ConfigDir 'config.json'
 
-# 默认备份目录：<OneDrive>\Sync\AI\t3code；缺少 OneDrive 环境变量时回退到固定路径
-if ($env:OneDrive) {
-    $DefaultBackupDir = Join-Path $env:OneDrive 'Sync\AI\t3code'
+# 建议默认备份目录；首次使用须由用户确认并写入本机配置
+$DefaultBackupDir = if ($env:OneDrive) {
+    Join-Path $env:OneDrive 'Backup\AI\t3code'
 } else {
-    $DefaultBackupDir = 'V:\OneDrive\Sync\AI\t3code'
+    $null
 }
 
 # 备份时跳过的可再生成缓存目录（按目录名匹配）
@@ -54,23 +54,42 @@ function Write-Step { param([string]$Msg) Write-Host "[T3配置同步] $Msg" -Fo
 function Write-Warn { param([string]$Msg) Write-Host "[T3配置同步] $Msg" -ForegroundColor Yellow }
 function Write-Err  { param([string]$Msg) Write-Host "[T3配置同步] $Msg" -ForegroundColor Red }
 
-# 读取当前备份目录：优先本机配置文件，其次默认目录
+# 首次使用必须先确认目录并保存到本机配置
+function Assert-BackupDirConfirmed {
+    if (-not (Test-Path $ConfigFile)) {
+        if ($DefaultBackupDir) {
+            throw "首次使用，请先确认建议备份目录：$DefaultBackupDir。确认后运行 set-dir 保存目录，再重试。"
+        }
+        throw "未找到 OneDrive 环境变量。请先指定并确认备份目录，再运行 set-dir 保存选择。"
+    }
+    try {
+        $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json
+        if (-not $cfg.backupDir) { throw "未保存已确认的目录。" }
+    } catch {
+        throw "本机备份目录配置无效，请重新确认目录并运行 set-dir 保存。"
+    }
+}
+
+# 读取当前备份目录：优先本机配置文件，其次建议默认目录
 function Get-BackupDir {
     if (Test-Path $ConfigFile) {
         try {
             $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json
             if ($cfg.backupDir) { return $cfg.backupDir }
+            throw "本机配置中没有已确认的备份目录。"
         } catch {
-            Write-Warn "读取配置文件失败，改用默认目录：$($_.Exception.Message)"
+            throw "无法读取已确认的备份目录，请重新设置：$($_.Exception.Message)"
         }
     }
-    return $DefaultBackupDir
+    if ($DefaultBackupDir) { return $DefaultBackupDir }
+    throw "未找到 OneDrive 环境变量，请先指定并确认备份目录。"
 }
 
 # 设置备份目录并保存到本机配置
 function Set-BackupDir {
     param([string]$Path)
-    if (-not $Path) { throw "请提供目录路径，例如：set-dir 'D:\T3Backup'" }
+    if (-not $Path) { throw "请提供已确认的备份目录路径。" }
+    if (-not [System.IO.Path]::IsPathRooted($Path)) { throw "请提供完整目录路径。" }
     $full = [System.IO.Path]::GetFullPath($Path)
     if (-not (Test-Path $ConfigDir)) { New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null }
     @{ backupDir = $full } | ConvertTo-Json | Set-Content -Path $ConfigFile -Encoding UTF8
@@ -110,6 +129,7 @@ function Get-ExistingBackups {
 # ---------- 命令实现 ----------
 function Invoke-Backup {
     param([string]$Note)
+    Assert-BackupDirConfirmed
     $procs = Get-T3Processes
     if ($procs) {
         Write-Warn "T3 Code 正在运行，备份结果可能不一致，建议先退出 T3 Code 再备份。"
@@ -151,6 +171,7 @@ function Invoke-Backup {
 
 function Invoke-Restore {
     param([string]$Stamp)
+    Assert-BackupDirConfirmed
     Assert-T3Closed -Action '恢复'
 
     $backups = Get-ExistingBackups
@@ -186,6 +207,7 @@ function Invoke-Restore {
 }
 
 function Invoke-List {
+    Assert-BackupDirConfirmed
     Write-Step "备份目录：$(Get-BackupDir)"
     $backups = Get-ExistingBackups
     if ($backups.Count -eq 0) {
@@ -211,6 +233,7 @@ function Invoke-List {
 }
 
 function Invoke-ShowDir {
+    Assert-BackupDirConfirmed
     Write-Step "当前备份目录：$(Get-BackupDir)"
     if (Test-Path $ConfigFile) {
         Write-Host "（来自本机配置 $ConfigFile）"
