@@ -2,7 +2,7 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-12-01**。当前共 **18 个技能**。
+最后更新：**2026-12-11**。当前共 **19 个技能**。
 
 ## 分类与命名
 
@@ -11,7 +11,7 @@
 | `rules` | 2 | 规范、约定、创建与维护流程 |
 | `dev` | 4 | 应用或固件开发、移植与调试 |
 | `use` | 7 | 通用工具、外部平台和设备操作 |
-| `svc` | 2 | 自部署服务的业务操作 |
+| `svc` | 3 | 自部署服务的业务操作 |
 | `ops` | 3 | 服务部署、升级、备份、恢复与排错 |
 
 - 英文目录：`sonic-类别-英文用途`，例如 `sonic-dev-watch5`。
@@ -55,6 +55,7 @@
 |---|---|---|
 | sonic-svc-3D打印机状态 | [sonic-svc-printer-status](sonic-svc-printer-status/SKILL.md) | 通过 Home Assistant 查询拓竹 H2C 和 A1Mini 状态，结合摄像头截图分析并发送报告。 |
 | sonic-svc-耗材管理 | [sonic-svc-spoolman](sonic-svc-spoolman/SKILL.md) | 使用 Spoolman MCP 或开放 API 入库、补录采购与色值、记录耗材消耗及设备维护。 |
+| sonic-svc-数码账本 | [sonic-svc-digiledger](sonic-svc-digiledger/SKILL.md) | 通过 DigiLedger MCP 或开放 API 管理数码账本，识别商品照片和订单，维护购买、出售及附件。 |
 
 ### ops：运行维护
 
@@ -83,10 +84,11 @@
 
 ## 旧目录迁移对照
 
-以下映射记录 2026-11-07 的分类迁移，供已安装旧版本的机器识别改名。总规则技能当前目录保持 `sonic-rules-skills`。
+以下映射记录 2026-11-07 的分类迁移及后续改名，供已安装旧版本的机器识别改名。总规则技能当前目录保持 `sonic-rules-skills`。
 
 | 原目录 | 当前目录 |
 |---|---|
+| `digiledger` | `sonic-svc-digiledger` |
 | `sonic-3d-printer-status` | `sonic-svc-printer-status` |
 | `sonic-dot` | `sonic-use-dot` |
 | `sonic-gemini-oai-image` | `sonic-use-gemini-image` |

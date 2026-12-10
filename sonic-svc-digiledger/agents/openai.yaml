@@ -1,0 +1,4 @@
+interface:
+  display_name: "sonic-svc-数码账本"
+  short_description: "根据商品照片和订单整理数码账本，查询物品并补录购买及出售记录"
+  default_prompt: "使用 $sonic-svc-数码账本 识别商品照片和订单，列出可填信息和缺项，待我确认后再录入。"

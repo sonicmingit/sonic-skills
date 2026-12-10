@@ -1,0 +1,2366 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "DigiLedger 对外 Agent API",
+    "version": "1.1.0",
+    "description": "对外接口默认关闭。PC 系统设置生成 Token 并选择只读或读写权限。Token 仅保护 /api/open/**；内部管理页面与接口需保留在可信网络或已有网关认证之后。请求/响应字段为 camelCase，筛选参数为 snake_case。写请求无幂等保证，不应盲目自动重试。"
+  },
+  "servers": [
+    {
+      "url": "/api/open/v1",
+      "description": "当前实例"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/assets": {
+      "get": {
+        "operationId": "listAssets",
+        "summary": "分页查询物品",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AssetPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keyword",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "使用中",
+                "已闲置",
+                "待出售",
+                "已出售",
+                "已丢弃"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_id",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "in": "query",
+            "name": "brand_id",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform_id",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag_ids",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "schema": {
+              "type": "string",
+              "enum": ["purchaseDate", "name", "status", "useDays", "avgCostPerDay", "totalInvest"],
+              "default": "purchaseDate"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_order",
+            "schema": {"type": "string", "enum": ["asc", "desc"], "default": "desc"}
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createAsset",
+        "summary": "新增物品，需要读写权限",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getAsset",
+        "summary": "查询完整物品详情",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AssetDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchAsset",
+        "summary": "局部编辑物品，需要读写权限",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetPatch"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAsset",
+        "summary": "删除物品，需要读写权限；关联记录可能阻止删除",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dict/categories/tree": {
+      "get": {
+        "operationId": "getCategories",
+        "summary": "查询分类树",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CategoryNode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dict/brands": {
+      "get": {
+        "operationId": "getBrands",
+        "summary": "查询品牌列表",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Brand"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dict/platforms": {
+      "get": {
+        "operationId": "getPlatforms",
+        "summary": "查询平台列表",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Platform"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dict/tags/tree": {
+      "get": {
+        "operationId": "getTags",
+        "summary": "查询标签树",
+        "responses": {
+          "200": {
+            "description": "统一响应。HTTP 200 仍须检查 code，错误时 data 可能省略。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    }
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TagNode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer Token 缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "开放 API 已关闭，或 Token 无写入权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets/predecessor-options": {
+      "get": {
+        "operationId": "listPredecessorOptions",
+        "summary": "查找可关联的上代物品",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {
+                      "type": "object",
+                      "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/PredecessorOption"}}}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {"in": "query", "name": "category_id", "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"in": "query", "name": "keyword", "schema": {"type": "string"}},
+          {"in": "query", "name": "exclude_id", "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ]
+      }
+    },
+    "/dashboard/summary": {
+      "get": {
+        "operationId": "getDashboardSummary",
+        "summary": "资产总览",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/DashboardSummary"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/dashboard/spending": {
+      "get": {
+        "operationId": "getSpending",
+        "summary": "购买支出与分页明细",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/DashboardSpending"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {"in": "query", "name": "date_from", "schema": {"type": "string", "format": "date"}},
+          {"in": "query", "name": "date_to", "schema": {"type": "string", "format": "date"}},
+          {"in": "query", "name": "category_id", "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"in": "query", "name": "platform_id", "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {"type": "string", "enum": ["PRIMARY", "ACCESSORY", "SERVICE"]}
+          },
+          {"in": "query", "name": "keyword", "schema": {"type": "string"}},
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 1000000, "default": 1}
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 100, "default": 20}
+          }
+        ]
+      }
+    },
+    "/assets/{id}/purchases": {
+      "post": {
+        "operationId": "createPurchase",
+        "summary": "新增购买记录",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"type": "integer", "format": "int64", "minimum": 1}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PurchaseRecordCreate"}}}
+        }
+      }
+    },
+    "/assets/{id}/purchases/{purchase_id}": {
+      "patch": {
+        "operationId": "updatePurchase",
+        "summary": "局部编辑购买记录",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PurchaseRecordPatch"}}}
+        }
+      },
+      "delete": {
+        "operationId": "deletePurchase",
+        "summary": "删除购买记录",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      }
+    },
+    "/assets/{id}/sales": {
+      "post": {
+        "operationId": "createSale",
+        "summary": "新增整机或配件出售记录",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/Sale"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SaleRecordCreate"}}}
+        }
+      }
+    },
+    "/assets/{id}/sales/{sale_id}": {
+      "patch": {
+        "operationId": "updateSale",
+        "summary": "局部编辑出售记录",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/Sale"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SaleRecordPatch"}}}
+        }
+      },
+      "delete": {
+        "operationId": "deleteSale",
+        "summary": "删除出售记录",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      }
+    },
+    "/wishlist": {
+      "get": {
+        "operationId": "listWishlist",
+        "summary": "查询心愿单",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {
+                      "type": "object",
+                      "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/WishlistItem"}}}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [{"in": "query", "name": "status", "schema": {"type": "string", "enum": ["未购买", "已购买"]}}]
+      },
+      "post": {
+        "operationId": "createWishlistItem",
+        "summary": "创建心愿",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"type": "integer", "format": "int64", "minimum": 1}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WishlistCreate"}}}
+        }
+      }
+    },
+    "/wishlist/{id}": {
+      "get": {
+        "operationId": "getWishlistItem",
+        "summary": "查询心愿详情",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/WishlistItem"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateWishlistItem",
+        "summary": "局部编辑心愿",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WishlistPatch"}}}
+        }
+      }
+    },
+    "/wishlist/{id}/price-history": {
+      "get": {
+        "operationId": "getWishlistPriceHistory",
+        "summary": "查询关注价历史",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {
+                      "type": "object",
+                      "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/WishlistPricePoint"}}}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      }
+    },
+    "/wishlist/{id}/price": {
+      "patch": {
+        "operationId": "recordWishlistPrice",
+        "summary": "记录关注价",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WishlistPrice"}}}
+        }
+      }
+    },
+    "/upgrade-routes": {
+      "get": {
+        "operationId": "listUpgradeRoutes",
+        "summary": "查询升级路线",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {
+                      "type": "object",
+                      "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/UpgradeRoute"}}}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/upgrade-routes/{id}/graph": {
+      "get": {
+        "operationId": "getUpgradeRouteGraph",
+        "summary": "查询升级路线图",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/UpgradeGraph"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      }
+    },
+    "/images/mtphotos/search": {
+      "get": {
+        "operationId": "searchMtPhotos",
+        "summary": "搜索 MT Photos 图库",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/MtPhotosSearch"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "schema": {"type": "string", "enum": ["KEYWORD", "CLIP"], "default": "KEYWORD"}
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 1000000, "default": 1}
+          }
+        ]
+      }
+    },
+    "/images/mtphotos/thumbnail/{id}": {
+      "get": {
+        "operationId": "getMtPhotosThumbnail",
+        "summary": "读取 MT Photos 缩略图",
+        "responses": {
+          "200": {
+            "description": "图片字节。业务错误返回 JSON 信封。",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}},
+              "image/gif": {"schema": {"type": "string", "format": "binary"}},
+              "application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      }
+    },
+    "/images/mtphotos/import/{id}": {
+      "post": {
+        "operationId": "importMtPhotosImage",
+        "summary": "保存 MT Photos 缩略图",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/StoredImage"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      }
+    },
+    "/images/upload": {
+      "post": {
+        "operationId": "uploadImage",
+        "summary": "上传 PNG、JPEG、WebP 或 GIF 图片",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/StoredImage"}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {"file": {"type": "string", "format": "binary"}},
+                "required": ["file"]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "DigiLedger Token"
+      }
+    },
+    "schemas": {
+      "RelatedLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "PurchaseCreate": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "PRIMARY",
+              "ACCESSORY",
+              "SERVICE"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "platformId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "seller": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0
+          },
+          "shippingCost": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "nullable": true
+          },
+          "purchaseDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "warrantyMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "warrantyExpireDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "productLink": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "price",
+          "purchaseDate"
+        ],
+        "description": "ACCESSORY/SERVICE 还需 name；ACCESSORY 不保存质保。不要编造价格或日期。"
+      },
+      "AssetCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "serialNo": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "predecessorAssetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "specifications": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "使用中",
+              "已闲置",
+              "待出售",
+              "已出售",
+              "已丢弃"
+            ]
+          },
+          "purchaseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "retiredDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "relatedLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedLink"
+            },
+            "maxItems": 20,
+            "nullable": true
+          },
+          "manualUseMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "nullable": true
+          },
+          "purchases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCreate"
+            },
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "categoryId",
+          "status"
+        ]
+      },
+      "AssetPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "serialNo": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "predecessorAssetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "specifications": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "使用中",
+              "已闲置",
+              "待出售",
+              "已出售",
+              "已丢弃"
+            ]
+          },
+          "purchaseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "retiredDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "relatedLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedLink"
+            },
+            "maxItems": 20,
+            "nullable": true
+          },
+          "manualUseMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "nullable": true
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false,
+        "description": "仅提交要修改的主档字段。省略字段与购买记录保持原值，null 清空可空字段，空数组清空集合。不能修改 purchases。已丢弃状态会清理出售记录。"
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "icon": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Brand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string",
+            "nullable": true
+          },
+          "initial": {
+            "type": "string",
+            "nullable": true
+          },
+          "sort": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "Platform": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string",
+            "nullable": true
+          },
+          "sort": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "CategoryNode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "level": {
+            "type": "integer",
+            "nullable": true
+          },
+          "sort": {
+            "type": "integer",
+            "nullable": true
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryNode"
+            }
+          }
+        }
+      },
+      "TagNode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "icon": {
+            "type": "string",
+            "nullable": true
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "sort": {
+            "type": "integer",
+            "nullable": true
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagNode"
+            }
+          }
+        }
+      },
+      "AssetSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categoryPath": {
+            "type": "string",
+            "description": "分类 ID 路径，如 /1/3"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "使用中",
+              "已闲置",
+              "待出售",
+              "已出售",
+              "已丢弃"
+            ]
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalInvest": {
+            "type": "number"
+          },
+          "avgCostPerDay": {
+            "type": "number"
+          },
+          "useDays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastNetIncome": {
+            "type": "number"
+          },
+          "purchaseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          }
+        }
+      },
+      "Purchase": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "PRIMARY",
+              "ACCESSORY",
+              "SERVICE"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "platformId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "seller": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0
+          },
+          "shippingCost": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "nullable": true
+          },
+          "purchaseDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "warrantyMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "warrantyExpireDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "productLink": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "platformName": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Sale": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "saleScope": {
+            "type": "string",
+            "enum": [
+              "ASSET",
+              "ACCESSORY"
+            ]
+          },
+          "purchaseId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "platformId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "platformName": {
+            "type": "string",
+            "nullable": true
+          },
+          "buyer": {
+            "type": "string",
+            "nullable": true
+          },
+          "saleDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "useDays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "salePrice": {
+            "type": "number"
+          },
+          "fee": {
+            "type": "number"
+          },
+          "shippingCost": {
+            "type": "number"
+          },
+          "otherCost": {
+            "type": "number"
+          },
+          "netIncome": {
+            "type": "number"
+          },
+          "lossAmount": {
+            "type": "number"
+          },
+          "dailyUsageCost": {
+            "type": "number"
+          },
+          "monthlyUsageCost": {
+            "type": "number"
+          }
+        }
+      },
+      "AssetDetail": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "serialNo": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "specifications": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "使用中",
+              "已闲置",
+              "待出售",
+              "已出售",
+              "已丢弃"
+            ]
+          },
+          "purchaseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "retiredDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "relatedLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedLink"
+            },
+            "maxItems": 20,
+            "nullable": true
+          },
+          "manualUseMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categoryPath": {
+            "type": "string",
+            "description": "分类 ID 路径，如 /1/3"
+          },
+          "totalInvest": {
+            "type": "number"
+          },
+          "avgCostPerDay": {
+            "type": "number"
+          },
+          "useDays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastNetIncome": {
+            "type": "number"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "brand": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Brand"
+              }
+            ],
+            "nullable": true
+          },
+          "purchases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Purchase"
+            }
+          },
+          "sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sale"
+            }
+          }
+        }
+      },
+      "AssetPage": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          }
+        }
+      },
+      "Envelope": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "200 成功；400 校验失败、404 不存在、409 业务冲突、500 内部错误"
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "msg"
+        ]
+      },
+      "PurchaseRecordCreate": {
+        "type": "object",
+        "properties": {
+          "type": {"type": "string", "enum": ["PRIMARY", "ACCESSORY", "SERVICE"]},
+          "name": {"type": "string", "maxLength": 200, "nullable": true},
+          "platformId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "seller": {"type": "string", "maxLength": 200, "nullable": true},
+          "price": {"type": "number", "minimum": 0},
+          "shippingCost": {"type": "number", "minimum": 0, "nullable": true},
+          "quantity": {"type": "integer", "minimum": 1, "default": 1, "nullable": true, "format": "int32"},
+          "purchaseDate": {"type": "string", "format": "date"},
+          "warrantyMonths": {"type": "integer", "minimum": 0, "nullable": true, "format": "int32"},
+          "warrantyExpireDate": {"type": "string", "format": "date", "nullable": true},
+          "productLink": {"type": "string", "maxLength": 1000, "nullable": true},
+          "attachments": {"type": "array", "items": {"type": "string", "maxLength": 500}, "nullable": true},
+          "notes": {"type": "string", "nullable": true}
+        },
+        "required": ["type", "price", "purchaseDate"],
+        "description": "ACCESSORY/SERVICE 还需 name；ACCESSORY 不保存质保。不要编造价格或日期。"
+      },
+      "PurchaseRecordPatch": {
+        "type": "object",
+        "properties": {
+          "type": {"type": "string", "enum": ["PRIMARY", "ACCESSORY", "SERVICE"]},
+          "name": {"type": "string", "maxLength": 200, "nullable": true},
+          "platformId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "seller": {"type": "string", "maxLength": 200, "nullable": true},
+          "price": {"type": "number", "minimum": 0},
+          "shippingCost": {"type": "number", "minimum": 0, "nullable": true},
+          "quantity": {"type": "integer", "minimum": 1, "default": 1, "nullable": true, "format": "int32"},
+          "purchaseDate": {"type": "string", "format": "date"},
+          "warrantyMonths": {"type": "integer", "minimum": 0, "nullable": true, "format": "int32"},
+          "warrantyExpireDate": {"type": "string", "format": "date", "nullable": true},
+          "productLink": {"type": "string", "maxLength": 1000, "nullable": true},
+          "attachments": {"type": "array", "items": {"type": "string", "maxLength": 500}, "nullable": true},
+          "notes": {"type": "string", "nullable": true}
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "SaleRecordCreate": {
+        "type": "object",
+        "properties": {
+          "platformId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "saleScope": {"type": "string", "enum": ["ASSET", "ACCESSORY"], "default": "ASSET"},
+          "purchaseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true,
+            "description": "ACCESSORY 时填写同一物品的配件购买记录 ID"
+          },
+          "buyer": {"type": "string", "maxLength": 200, "nullable": true},
+          "salePrice": {"type": "number", "minimum": 0},
+          "fee": {"type": "number", "minimum": 0, "nullable": true},
+          "shippingCost": {"type": "number", "minimum": 0, "nullable": true},
+          "otherCost": {"type": "number", "minimum": 0, "nullable": true},
+          "saleDate": {"type": "string", "format": "date"},
+          "attachments": {"type": "array", "items": {"type": "string", "maxLength": 500}, "nullable": true},
+          "notes": {"type": "string", "nullable": true}
+        },
+        "required": ["salePrice", "saleDate"],
+        "additionalProperties": false
+      },
+      "SaleRecordPatch": {
+        "type": "object",
+        "properties": {
+          "platformId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "saleScope": {"type": "string", "enum": ["ASSET", "ACCESSORY"], "default": "ASSET"},
+          "purchaseId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true,
+            "description": "ACCESSORY 时填写同一物品的配件购买记录 ID"
+          },
+          "buyer": {"type": "string", "maxLength": 200, "nullable": true},
+          "salePrice": {"type": "number", "minimum": 0},
+          "fee": {"type": "number", "minimum": 0, "nullable": true},
+          "shippingCost": {"type": "number", "minimum": 0, "nullable": true},
+          "otherCost": {"type": "number", "minimum": 0, "nullable": true},
+          "saleDate": {"type": "string", "format": "date"},
+          "attachments": {"type": "array", "items": {"type": "string", "maxLength": 500}, "nullable": true},
+          "notes": {"type": "string", "nullable": true}
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "WishlistCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 200},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "brandId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "imageUrl": {"type": "string", "maxLength": 500, "nullable": true},
+          "link": {"type": "string", "maxLength": 500, "nullable": true},
+          "source": {"type": "string", "maxLength": 200, "nullable": true},
+          "notes": {"type": "string", "nullable": true},
+          "priority": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3},
+          "model": {"type": "string", "maxLength": 200, "nullable": true},
+          "expectedPrice": {"type": "number", "minimum": 0, "nullable": true},
+          "tagIds": {"type": "array", "items": {"type": "integer", "format": "int64", "minimum": 1}, "nullable": true},
+          "currentPrice": {"type": "number", "minimum": 0}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "WishlistPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 200},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "brandId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "imageUrl": {"type": "string", "maxLength": 500, "nullable": true},
+          "link": {"type": "string", "maxLength": 500, "nullable": true},
+          "source": {"type": "string", "maxLength": 200, "nullable": true},
+          "notes": {"type": "string", "nullable": true},
+          "priority": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3},
+          "model": {"type": "string", "maxLength": 200, "nullable": true},
+          "expectedPrice": {"type": "number", "minimum": 0, "nullable": true},
+          "tagIds": {"type": "array", "items": {"type": "integer", "format": "int64", "minimum": 1}, "nullable": true}
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "WishlistPrice": {
+        "type": "object",
+        "properties": {
+          "currentPrice": {"type": "number", "minimum": 0},
+          "capturedAt": {"type": "string", "format": "date-time", "nullable": true}
+        },
+        "required": ["currentPrice"],
+        "additionalProperties": false
+      },
+      "WishlistItem": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 200},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "brandId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "imageUrl": {"type": "string", "maxLength": 500, "nullable": true},
+          "link": {"type": "string", "maxLength": 500, "nullable": true},
+          "source": {"type": "string", "maxLength": 200, "nullable": true},
+          "notes": {"type": "string", "nullable": true},
+          "priority": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3},
+          "model": {"type": "string", "maxLength": 200, "nullable": true},
+          "expectedPrice": {"type": "number", "minimum": 0, "nullable": true},
+          "tagIds": {"type": "array", "items": {"type": "integer", "format": "int64", "minimum": 1}, "nullable": true},
+          "id": {"type": "integer", "format": "int64", "minimum": 1},
+          "status": {"type": "string", "enum": ["未购买", "已购买"]},
+          "categoryName": {"type": "string", "nullable": true},
+          "brandName": {"type": "string", "nullable": true},
+          "currentPrice": {"type": "number", "nullable": true},
+          "priceChangeRate": {"type": "number", "nullable": true},
+          "lastPriceAt": {"type": "string", "nullable": true},
+          "tags": {"type": "array", "items": {"$ref": "#/components/schemas/Tag"}},
+          "convertedAssetId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "purchasedAt": {"type": "string", "format": "date", "nullable": true},
+          "purchasedPrice": {"type": "number", "nullable": true},
+          "purchasePriceDiff": {"type": "number", "nullable": true},
+          "relatedAssets": {"type": "array", "items": {"type": "object"}},
+          "createdAt": {"type": "string"},
+          "updatedAt": {"type": "string"}
+        }
+      },
+      "WishlistPricePoint": {"type": "object", "properties": {"price": {"type": "number"}, "capturedAt": {"type": "string"}}},
+      "PredecessorOption": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64", "minimum": 1},
+          "name": {"type": "string"},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1},
+          "categoryPath": {"type": "string", "nullable": true},
+          "brandName": {"type": "string", "nullable": true},
+          "model": {"type": "string", "nullable": true},
+          "status": {"type": "string"},
+          "coverImageUrl": {"type": "string", "nullable": true},
+          "primaryPrice": {"type": "number", "nullable": true},
+          "primaryPurchaseDate": {"type": "string", "format": "date", "nullable": true}
+        }
+      },
+      "DashboardSummary": {
+        "type": "object",
+        "properties": {
+          "totalAssetValue": {"type": "number"},
+          "assetCount": {"type": "integer", "format": "int32"},
+          "activeCount": {"type": "integer", "format": "int32"},
+          "idleCount": {"type": "integer", "format": "int32"},
+          "pendingSaleCount": {"type": "integer", "format": "int32"},
+          "avgDailyCost": {"type": "number"},
+          "monthValueChangeRate": {"type": "number"},
+          "monthCostChangeRate": {"type": "number"},
+          "statusDistribution": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"status": {"type": "string"}, "count": {"type": "integer", "format": "int32"}}
+            }
+          },
+          "categoryDistribution": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "categoryId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+                "categoryName": {"type": "string"},
+                "value": {"type": "number"},
+                "count": {"type": "integer", "format": "int32"}
+              }
+            }
+          },
+          "valueTrend": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"month": {"type": "string"}, "value": {"type": "number"}}}
+          },
+          "recentAssets": {"type": "array", "items": {"$ref": "#/components/schemas/AssetSummary"}}
+        }
+      },
+      "SpendingItem": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64", "minimum": 1},
+          "assetId": {"type": "integer", "format": "int64", "minimum": 1},
+          "assetName": {"type": "string"},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "type": {"type": "string", "enum": ["PRIMARY", "ACCESSORY", "SERVICE"]},
+          "name": {"type": "string", "nullable": true},
+          "platformName": {"type": "string", "nullable": true},
+          "purchaseDate": {"type": "string", "format": "date"},
+          "price": {"type": "number"},
+          "shippingCost": {"type": "number", "nullable": true},
+          "amount": {"type": "number"}
+        }
+      },
+      "DashboardSpending": {
+        "type": "object",
+        "properties": {
+          "totalSpend": {"type": "number"},
+          "primarySpend": {"type": "number"},
+          "accessorySpend": {"type": "number"},
+          "serviceSpend": {"type": "number"},
+          "purchaseCount": {"type": "integer", "format": "int32"},
+          "assetCount": {"type": "integer", "format": "int32"},
+          "monthlyTrend": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"month": {"type": "string"}, "amount": {"type": "number"}}}
+          },
+          "categoryBreakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "categoryId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+                "categoryName": {"type": "string"},
+                "amount": {"type": "number"},
+                "purchaseCount": {"type": "integer", "format": "int32"}
+              }
+            }
+          },
+          "records": {
+            "type": "object",
+            "properties": {
+              "total": {"type": "integer", "format": "int32"},
+              "page": {"type": "integer", "format": "int32"},
+              "pageSize": {"type": "integer", "format": "int32"},
+              "items": {"type": "array", "items": {"$ref": "#/components/schemas/SpendingItem"}}
+            }
+          }
+        }
+      },
+      "UpgradeRoute": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64", "minimum": 1},
+          "name": {"type": "string"},
+          "rootAssetId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "mainAssetId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "planYear": {"type": "integer", "format": "int32", "nullable": true},
+          "annualBudget": {"type": "number", "nullable": true},
+          "routeType": {"type": "string"},
+          "status": {"type": "string"},
+          "actualSummary": {"type": "object"},
+          "planSummary": {"type": "object"}
+        }
+      },
+      "UpgradeGraph": {
+        "type": "object",
+        "properties": {
+          "routeId": {"type": "integer", "format": "int64", "minimum": 1},
+          "routeName": {"type": "string"},
+          "route": {"$ref": "#/components/schemas/UpgradeRoute"},
+          "nodes": {"type": "array", "items": {"type": "object"}},
+          "links": {"type": "array", "items": {"type": "object"}},
+          "warnings": {"type": "array", "items": {"type": "string"}},
+          "actualSummary": {"type": "object"},
+          "planSummary": {"type": "object"}
+        }
+      },
+      "StoredImage": {
+        "type": "object",
+        "properties": {"objectKey": {"type": "string"}, "url": {"type": "string"}},
+        "required": ["objectKey", "url"]
+      },
+      "MtPhotosSearch": {
+        "type": "object",
+        "properties": {
+          "mode": {"type": "string", "enum": ["KEYWORD", "CLIP"]},
+          "totalCount": {"type": "integer", "format": "int32"},
+          "page": {"type": "integer", "format": "int32"},
+          "pageSize": {"type": "integer", "format": "int32"},
+          "totalPages": {"type": "integer", "format": "int32"},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer", "format": "int64", "minimum": 1},
+                "fileName": {"type": "string", "nullable": true},
+                "capturedAt": {"type": "string", "nullable": true},
+                "fileType": {"type": "string", "nullable": true},
+                "thumbnailUrl": {"type": "string", "description": "相对于开放 API 基地址，预览时携带 Bearer Token"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Bearer Token 缺失或无效",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+      },
+      "Forbidden": {
+        "description": "开放 API 已关闭，或 Token 无写入权限",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+      }
+    }
+  }
+}
