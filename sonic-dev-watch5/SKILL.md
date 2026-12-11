@@ -13,13 +13,36 @@ description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，�
 
 若技能列表尚未刷新，直接读取本 `SKILL.md`。本技能不包含 Android SDK、JDK、业务源码或个人签名；资料不可达时按下面说明处理，不冒充已经完成工程检查。
 
-## 接手与最少读取
+## 开发目录与接手
 
-资料根目录默认 `E:/Code/Sonic/watch5`。用户指定了其他工作目录时，在用户目录做开发，资料根只供参考，不擅自把项目移回默认目录。资料已迁移则使用实际根目录。
+以用户指定的目标目录为准。本机手表工作区是 `E:/Code/Sonic/watch`。从该根目录接到工作区开发任务，或目标项目位于它的 `03-projects/` 下时，直接按根 `AGENTS.md`、`README.md` 和项目规则执行。项目入口、构建参数和当前状态从项目 README 获取，设备资料按需查阅。
 
-1. 服从目标目录的 `AGENTS.md`；在本工作区先读 `Agent.md` 的当前摘要和 `WATCH5_DEVELOPMENT.md`，再读目标应用最新 README/暂停记录。历史日志仅在追溯相关问题时展开。
+```text
+watch/
+├── AGENTS.md
+├── README.md
+├── 01-docs/
+│   ├── xiaomi-watch5/
+│   └── templates/
+├── 02-tools/
+├── 03-projects/<编号-应用名>/
+├── 04-artifacts/<编号-应用名>/
+└── download/
+    ├── test/
+    └── logs/
+```
+
+- `01-docs/` 放共用资料和模板，`02-tools/` 放共用工具，`03-projects/` 放源码和工程构建输出。工作区内新增应用按编号建立项目目录。
+- 工作区项目完成交付后，将各发行变体的最新可分发软件复制到 `04-artifacts/` 的同名项目目录。每个 APK 附同名 `.md`，按 `01-docs/templates/APK_RELEASE.md` 记录版本、包名、兼容设备、安装方式、验证结果和待实测项。核对交付副本与源 APK 的 SHA-256，更新根 README 的交付入口。测试文件和日志仍按工作区 `download/` 约定保存。
+- 工作区外的独立应用沿用自己的目录、构建和交付方式。用户指定独立目录时，即使会话从 `watch/` 根开始，也在指定目录开发；编号目录、统一产物目录和同名 APK 说明是上述工作区模式的约定。
+
+### 独立应用与历史资料
+
+历史资料根默认 `E:/Code/Sonic/watch5`，已迁移时使用实际路径。编号工作区优先使用本地项目和设备资料，历史入口供补充参考。
+
+1. 服从目标目录的 `AGENTS.md`；独立应用先读自己的 README 和最新交接记录。需要参考旧工程时，从历史资料根的 `Agent.md` 当前摘要和 `WATCH5_DEVELOPMENT.md` 入手。历史日志仅在追溯相关问题时展开。
 2. 根据下表读取 `WATCH5_ENGINEERING_GUIDE.md` 的相关章节，不每轮加载所有项目历史。`WATCH5_AGENT_QUICKSTART.md` 是人工交接入口，已读本技能且了解流程时按需查阅；目录规则要求必读时遵守目录规则。
-3. 首次开发、迁移机器或工具报错时运行本技能的 `scripts/preflight.ps1`；普通文档/布局小改无需重复检查整个环境。
+3. 独立应用首次开发、迁移机器或工具报错且能访问历史资料时，可用 `scripts/preflight.ps1` 检查该资料根。脚本仍按旧目录取路径。编号工作区从目标项目的构建入口检查本机工具，普通文档或布局小改按需检查。
 
 ```powershell
 # $skillRoot 替换为实际加载的 SKILL.md 所在目录。
@@ -42,7 +65,7 @@ pwsh -NoProfile -File "$skillRoot/scripts/preflight.ps1" -Workspace 'E:/Code/Son
 
 ## 选择复用入口
 
-以下路径相对资料根；读取后在目标项目改造，不覆盖参考工程。当前版本、授权和暂停状态始终回到专项记录读取，不写死在技能中。
+以下路径相对历史资料根。先查目标项目和共用资料，再按需复用可访问的旧工程。当前版本、授权和暂停状态始终回到专项记录读取，不写死在技能中。
 
 | 当前任务 | 读取与复用 |
 | --- | --- |
@@ -51,7 +74,7 @@ pwsh -NoProfile -File "$skillRoot/scripts/preflight.ps1" -Workspace 'E:/Code/Son
 | 图片缺失/WebView失败 | 工程手册 §6；`tesla-watch/preview-apk/design/RESOURCES_0.7.md`。先分文件打开、解码、绘制，旧资产缺失的精确根因未证实 |
 | BLE或外设通信 | 工程手册 §7；`tesla-watch/ble-app/README.md`、`test.ps1`、`tesla-watch/probe/TEST_GUIDE.md`。会话认证与实际控制是否实现以最新记录为准 |
 | 第三方 APK 移植/手机联动 | 工程手册 §8；`watch/analysis/ninebot-rea/COMPATIBILITY_RESULT.md`、`watch/analysis/ninebot-phone/bridge-probe/SESSION_2026-11-05.md` 及后续记录。固定 APK 补丁不可跨版本照搬 |
-| 汇总/交接 | 工程手册 §9、`docs/watch5/PROJECT_TEMPLATE.md`；更新 `Agent.md` 的当前摘要，不只追加旧状态之后的新日志 |
+| 汇总/交接 | 工程手册 §9、`docs/watch5/PROJECT_TEMPLATE.md`；更新目标项目 README 的当前状态，旧资料中的 `Agent.md` 仍用于追溯 |
 
 ## 已知基线及关键约束
 
@@ -96,7 +119,7 @@ pwsh -NoProfile -File "$skillRoot/scripts/preflight.ps1" -Workspace 'E:/Code/Son
 - 新建应用先确定包名、版本号和长期使用的签名。沿用工程的私有签名存放方式并安排备份；交付目录、Git 和日志中不放密钥或口令。改已有应用（即使只换图标），先定位对应源码、构建脚本和旧 APK；确认脚本不会在原签名缺失时静默生成另一把钥匙。
 - 判断能否覆盖，以手表当前版本或已核实来自该版本的旧 APK 为基准。用 `aapt dump badging` 核对新旧包名和 versionCode，用 `apksigner verify --verbose --print-certs` 核对签名验证结果和签名证书 SHA-256。常规同签更新要求包名不变、证书匹配、新版递增 versionCode。拿不到可靠基准时写「覆盖未核实」。APK 文件的 SHA-256 用于核对交付副本，不能用来判断签名是否相同。
 - 找不到原签名时，保留旧包和数据。用户选择另出新签名版后，同包名但用全新密钥的 APK 单放在「新签名版-无法覆盖旧版/」，文件名也注明「无法覆盖旧版」。旧 APK 备份不能恢复签名私钥或应用数据，不自动卸载旧版。若仅要求保存图标，或缺源码且任务允许先交设计，交付圆形矢量 XML 和透明 PNG 预览，注明未生成新版 APK。
-- 在用户指定的目录交付，每包按应用名和版本命名。核对最终包的图标和入口、签名、zipalign 对齐；复制后用 `Get-FileHash -Algorithm SHA256` 核对源包和交付副本。分别记录「已构建」「已导出」「已覆盖安装」「已启动」中有证据的状态；导出不等于安装，也不证明双入口手势绑定仍有效。
+- 按「开发目录与接手」确定交付目录，每包按应用名和版本命名。核对最终包的图标和入口、签名、zipalign 对齐；复制后用 `Get-FileHash -Algorithm SHA256` 核对源包和交付副本。分别记录「已构建」「已导出」「已覆盖安装」「已启动」中有证据的状态；导出不等于安装，也不证明双入口手势绑定仍有效。
 
 ### 本机签名备份与换机
 
