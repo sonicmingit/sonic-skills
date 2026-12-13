@@ -35,21 +35,26 @@ MCP 与 DigiLedger Skill 共用账本、统计和图库服务。
 
 | 用途 | 查询工具 | 写入工具 |
 | --- | --- | --- |
-| 物品和字典 | `list_assets`、`get_asset`、`list_predecessor_options`、`list_categories`、`list_brands`、`list_platforms`、`list_tags` | `create_asset`、`update_asset`、`delete_asset` |
+| 物品和字典 | `inspect_assets`、`list_assets`、`get_asset`、`list_predecessor_options`、`list_categories`、`list_brands`、`list_platforms`、`list_tags` | `create_asset`、`update_asset`、`delete_asset` |
 | 购买与出售 | 用 `get_asset` 查明细和记录 ID | `create_purchase`、`update_purchase`、`delete_purchase`、`create_sale`、`update_sale`、`delete_sale` |
 | 心愿与关注价 | `list_wishlist`、`get_wishlist_item`、`get_wishlist_price_history` | `create_wishlist_item`、`update_wishlist_item`、`record_wishlist_price` |
 | 统计与升级路线 | `get_dashboard_summary`、`get_spending`、`list_upgrade_routes`、`get_upgrade_route_graph` | |
-| 图片 | `search_mtphotos`、`get_mtphotos_thumbnail` | `upload_image`、`import_mtphotos_image` |
+| 图片 | `get_asset_image`、`search_cover_images`、`preview_cover`、`search_mtphotos`、`get_mtphotos_thumbnail` | `save_cover`、`upload_image`、`import_mtphotos_image` |
 
-当前版本的只读模式提供 16 个工具，读写模式提供 30 个工具。服务器逐次检查写权限。权限或后端版本变更后刷新客户端工具列表。
+当前版本的只读模式提供 20 个工具，读写模式提供 35 个工具。服务器逐次检查写权限。权限或后端版本变更后刷新客户端工具列表。
 以当前连接的 `tools/list` 为准。工具参数见其 JSON Schema，业务字段见 [API 指南](api.md)。
-成功结果通常在 `content` 中返回 JSON 文本，`get_mtphotos_thumbnail` 返回 MCP 图片内容。失败时 `isError: true`。
+成功结果通常在 `content` 中返回 JSON 文本，`get_mtphotos_thumbnail` 和 `get_asset_image` 返回 MCP 图片。`preview_cover` 返回 JPEG 方图及 `sha256=…` 文本。失败时 `isError: true`。
 新增物品、购买记录和心愿返回 `{"id":42}`。新增和编辑出售返回出售明细。图片上传或导入返回 `objectKey` 和 `url`。
 
 常用调用参数示例：
 
 | 工具 | arguments |
 | --- | --- |
+| `inspect_assets` | `{"keyword":"相机","page_size":50}`，继续查询时用返回的 `nextAfterId` 填 `after_id` |
+| `get_asset_image` | `{"id":42}` 查看封面，`{"id":42,"kind":"purchase","record_id":7,"index":0}` 查看首张购买凭证，出售用 `sale` |
+| `search_cover_images` | `{"query":"索尼 A7C II 银色 机身"}`，只使用公开关键词 |
+| `preview_cover` | `{"file_id":123,"subject":"100,150,850,920"}` 或 `{"url":"https://example.org/camera.jpg"}` |
+| `save_cover` | 确认后沿用预览参数，另传 `sha256` 的 64 位十六进制值。返回 `objectKey` 后再绑定物品 |
 | `list_assets` | `{"keyword":"相机","sort_by":"totalInvest","sort_order":"desc","page_size":20}` |
 | `update_purchase` | `{"id":42,"purchase_id":7,"patch":{"notes":"已补录订单号"}}` |
 | `record_wishlist_price` | `{"id":8,"price":{"currentPrice":2999}}` |

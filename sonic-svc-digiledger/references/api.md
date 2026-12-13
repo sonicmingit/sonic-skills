@@ -8,7 +8,7 @@
 1. PC 系统设置 → 开放 API / Skill / MCP，生成 Token。完整 Token 只在生成时显示，数据库只保存 SHA-256 摘要；重新生成后旧 Token 立即失效。
 2. 启用开放 API 并保存。查询和预览可使用默认的只读权限，新增、编辑、删除、上传和导入需要读写权限。
 3. 下载 `/api/agent-resources/digiledger-skill.zip`，解压得到 `sonic-svc-digiledger` 文件夹，将它放入 Agent 已配置的技能目录。目录内应直接包含 `SKILL.md`。如果此前安装过 `digiledger`，把旧目录移出技能目录，再重新加载技能或重启 Agent。
-4. 在 Agent 运行环境设置 `DIGILEDGER_API_URL` 与 `DIGILEDGER_API_TOKEN`，并安装 Python 3.9+。脚本无需第三方依赖。
+4. 在 Agent 运行环境设置 `DIGILEDGER_API_URL` 与 `DIGILEDGER_API_TOKEN`，并安装 Python 3.9+。网络命令只需标准库。本机处理图片的 `cover-preview --file` 另需 Pillow 9.1+。
 
 在解压后的 `sonic-svc-digiledger` 目录运行以下命令。Agent 如需继承这些环境变量，从设置变量的会话启动。
 
@@ -39,6 +39,8 @@ python3 scripts/digiledger.py list --keyword 相机
 
 | 方法 | 路径 | 权限 | 用途 |
 | --- | --- | --- | --- |
+| GET | `/assets/inspect` | 只读 | 按 ID 批量查重、检查主购、出售、质保、备注、规格、封面和链接 |
+| GET | `/assets/{id}/image` | 只读 | 读取账本封面或交易图片 |
 | GET | `/assets` | 只读 | 分页查询物品 |
 | GET | `/assets/{id}` | 只读 | 物品详情，包含购买、出售、标签与成本 |
 | POST | `/assets` | 读写 | 新增物品，可同时创建购买记录 |
@@ -48,6 +50,12 @@ python3 scripts/digiledger.py list --keyword 相机
 | GET | `/dict/brands` | 只读 | 品牌列表 |
 | GET | `/dict/platforms` | 只读 | 购买/出售平台列表 |
 | GET | `/dict/tags/tree` | 只读 | 标签树 |
+
+### 批量核对与查重
+
+`inspect --keyword 相机 --page-size 50` 匹配名称、品牌、型号或完整序列号，省略关键词可检查全部商品。每页 1–100 件，按 ID 升序。返回 `records` 和可选的 `nextAfterId`，用 `--after-id` 继续至无游标。每件返回 `id/name/model/status/issues`。问题提示需结合详情核实，不能直接作为修改依据。
+
+`asset-image 42 --output cover.jpg` 读取已有封面。`asset-image 42 --kind purchase --record-id 7 --index 0 --output receipt.png` 读取该购买记录第一张图片，出售改用 `sale`。只读取已绑定的账本本地图片，使用未占用的输出路径。
 
 ### 查询
 
@@ -132,6 +140,7 @@ python3 scripts/digiledger.py list --keyword 相机
 
 - 支出 API 支持 `date_from`、`date_to`、`category_id`、`type`、`platform_id`、`keyword`、`page`、`page_size`。总额、趋势和分类汇总覆盖全部命中记录，`records.items` 是分页明细，`records.total` 是明细总条数。
 - 用物品详情取得购买、出售记录 ID。购买新增使用前文的购买字段，例如 `{"type":"ACCESSORY","name":"充电器","price":99,"purchaseDate":"2026-10-09"}`。配件已关联出售记录时，必须先处理该出售记录才能删除购买记录或更改其类型。
+- 1.2 版允许给已标记出售、但仅有配件出售或完全没有成交明细的物品补录一次整机出售。有整机记录时用 PATCH 更新原记录。
 - 出售新增必填 `salePrice` 和 `saleDate`，可填 `platformId`、`buyer`、`fee`、`shippingCost`、`otherCost`、`attachments`、`notes`。`saleScope` 默认 `ASSET`（整机），`ACCESSORY`（配件）时需填写同一物品的 `purchaseId`。
 - 购买、出售、心愿的 PATCH 只提交需改的字段。心愿创建必填 `name`，可填 `categoryId`、`brandId`、`model`、`imageUrl`、`link`、`source`、`notes`、`priority`（1–5）、`tagIds`、`expectedPrice` 和首次 `currentPrice`。后续更新关注价使用价格接口，提交 `{"currentPrice":2999}`，可附带 ISO 8601 含时区的 `capturedAt`。
 
@@ -139,10 +148,16 @@ python3 scripts/digiledger.py list --keyword 相机
 
 | 方法 | 路径 | Skill 脚本命令 |
 | --- | --- | --- |
+| GET | `/images/cover-search?query=相机` | `cover-search --query "索尼 A7C II 银色"` |
+| GET | `/images/cover-preview` | `cover-preview --file-id 123 --subject 100,150,850,920 --output cover.jpg` |
 | POST | `/images/upload` | `upload-image --file cover.png` |
 | GET | `/images/mtphotos/search?query=索尼相机&mode=CLIP&page=1` | `mtphotos-search --query 索尼相机 --mode CLIP` |
 | GET | `/images/mtphotos/thumbnail/{id}` | `mtphotos-thumbnail 123 --output preview.jpg` |
 | POST | `/images/mtphotos/import/{id}` | `mtphotos-import 123` |
+
+搜图返回已启用来源的候选，最多 18 张。图库用 `extra.fileId`，公开商品图用 `--url` 加图片直链。预览接口接受 `file_id` 或 `url` 其中一个，可选 `subject` 主体框。返回 JPEG 和 `X-Cover-SHA256`，长宽相等、边长最多 1024 像素。服务端支持 JPEG、PNG 等可解码格式，超过 2400 万像素或最长边超过 16000 像素时需先缩小。
+
+本地预览示例为 `cover-preview --file original.jpg --subject 100,150,850,920 --output cover.jpg`。本地处理自动按 EXIF 旋转，不需要账本连接。预览只写新文件。确认后用 `upload-image --file cover.jpg` 保存已预览的副本。主体框与选图见 [封面选择与预览](intake.md#封面选择与预览)。
 
 上传使用 `multipart/form-data` 的 `file` 字段，支持 PNG、JPEG、WebP、GIF。默认上限为 5 MiB。搜索和导入使用 DigiLedger 系统设置中已启用的 MT Photos 连接。查文件名等文本信息时用默认的 `KEYWORD`。按画面描述搜索时用 `CLIP`，需要图库已启用语义索引。翻页依据响应的 `page` 和 `totalPages`，文件 ID 来自 `items[].id`。
 

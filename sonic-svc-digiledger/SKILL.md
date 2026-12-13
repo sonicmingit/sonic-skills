@@ -1,6 +1,6 @@
 ---
 name: sonic-svc-数码账本
-description: 查询或维护 DigiLedger 数码账本。用于根据商品照片、铭牌、订单或出售截图识别和匹配设备，整理待确认的入库概述，补录购买和出售、盘点设备、维护心愿单、上传封面或从 MT Photos 找图。
+description: 查询或维护 DigiLedger 数码账本。从照片、订单、发票、闲鱼成交和回款截图整理购销记录，按型号或序列号查重，批量检查旧账、补全规格与质保、从 MT Photos 或公开资料选图并制作居中方形封面。也用于盘点、查询支出和维护心愿单。
 ---
 
 # sonic-svc-数码账本
@@ -10,6 +10,12 @@ description: 查询或维护 DigiLedger 数码账本。用于根据商品照片�
 - 已连接 DigiLedger MCP 时，按客户端当前提供的工具和参数调用。连接或排查工具可用性时查 [MCP 指南](references/mcp.md)。
 - 当前客户端缺少对应 MCP 工具时，可用 `python <技能目录>/scripts/digiledger.py <命令>`。脚本需要 Python 3.9+、`DIGILEDGER_API_URL`（含 `/api/open/v1`）和 `DIGILEDGER_API_TOKEN`。按任务查 [API 和脚本命令](references/api.md)，直接构造请求时查 [OpenAPI JSON](references/openapi.json)。
 - 查询和预览使用只读或读写 Token。上传、导入和修改需要读写权限。遇到 401、403 或服务端缺少接口时，报告当前连接的具体限制，凭据留在环境变量或 MCP 客户端配置中。
+
+## 一次整理一批商品
+
+- 用户给照片、文件夹或零散文字时，直接整理可读资料。同批复用分类、品牌、平台和标签字典。用 `inspect_assets` / `inspect` 批量查重或巡检，按 `nextAfterId` 续查；只对匹配项读取详情。服务尚未升级时用 `list_assets` / `list` 分页配合详情，旧版关键词只匹配名称、品牌和型号。
+- 用户希望补旧账时先利用已有交易、备注和照片。`get_asset_image` / `asset-image` 可读取已绑定的封面、订单和出售截图。用当前 Agent 的视觉能力识别内容；图片无法查看时如实标缺。按 [核对清单](references/intake.md#核对现有记录) 只提议有依据的改动。
+- 资料不全时主动按准确版本查官网、手册与保修政策。缺封面时主动从实拍、图库和公开商品图中找候选，按 [封面选择与预览](references/intake.md#封面选择与预览) 给出一张推荐预览和来源。仅在型号、归属、交易事实有歧义时集中补问。
 
 ## 商品识别与录入
 
@@ -30,7 +36,7 @@ description: 查询或维护 DigiLedger 数码账本。用于根据商品照片�
 ## 上传与图库
 
 - 用户提供本地文件时，可用 `upload-image --file <图片路径>` 直接上传。通过 MCP 上传时读取该文件的实际 Base64 内容。格式和大小限制见 [图片接口](references/api.md#图片上传与-mt-photos) 和 [MCP 工具](references/mcp.md#工具)。
-- 从 MT Photos 找图时，用型号、文件名或画面描述搜索并预览候选。只有用户要求保存或设封面时才导入。结果难以区分时，让用户选择。导入保存的是选中缩略图。
-- 设置或替换封面时，优先制作商品居中的 1:1 副本，完整保留主体。上传后将 `objectKey` 写入 `coverImageUrl`，再查详情核对。裁图和附件归属见 [录入流程](references/intake.md#图片归属与写入字段)。
+- 从 MT Photos 找图时，用型号、文件名或画面描述搜索并预览候选。优先使用原图；图库只提供缩略图。确认入库方案中选定的封面后再保存。
+- 设置或替换封面时，优先制作商品居中的 1:1 副本，完整保留主体。已有合适的封面时保留。图库或公开图片可用 `preview_cover` 预览、`save_cover` 保存。本地文件用 `cover-preview --file` 预览后上传。将 `objectKey` 写入 `coverImageUrl`，再查详情核对。裁图和附件归属见 [录入流程](references/intake.md#图片归属与写入字段)。
 
 按商品分别记录确认范围、已上传图片与已建记录 ID。部分成功后只补缺项。缩略图请求即使收到成功 JSON 也没有得到图片，不能用于确认或上传。响应结构异常和写入超时先核对账本，不重复创建。

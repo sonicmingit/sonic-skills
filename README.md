@@ -55,7 +55,7 @@
 |---|---|---|
 | sonic-svc-3D打印机状态 | [sonic-svc-printer-status](sonic-svc-printer-status/SKILL.md) | 通过 Home Assistant 查询拓竹 H2C 和 A1Mini 状态，区分未知与估计状态，按需附图发送。 |
 | sonic-svc-耗材管理 | [sonic-svc-spoolman](sonic-svc-spoolman/SKILL.md) | 使用 Spoolman MCP 或开放 API 入库、补录采购与色值、记录耗材消耗及设备维护。 |
-| sonic-svc-数码账本 | [sonic-svc-digiledger](sonic-svc-digiledger/SKILL.md) | 通过 DigiLedger MCP 或开放 API 管理数码账本，识别商品照片和订单，维护购买、出售及附件。 |
+| sonic-svc-数码账本 | [sonic-svc-digiledger](sonic-svc-digiledger/SKILL.md) | 用 DigiLedger MCP 或开放 API 批量查缺、核对购销凭证、查找商品图并预览方形封面，确认后补录交易和附件。 |
 
 ### ops：运行维护
 

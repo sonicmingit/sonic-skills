@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""可移植的 DigiLedger 客户端，仅依赖 Python 标准库，凭据通过环境变量传入。"""
+"""可移植的 DigiLedger 客户端，网络请求仅依赖 Python 标准库，本地封面处理可选用 Pillow，凭据通过环境变量传入。"""
 import argparse
 import json
 import os
@@ -52,6 +52,12 @@ def build_parser():
         ("--sort-by", {"choices": ("purchaseDate", "name", "status", "useDays", "avgCostPerDay", "totalInvest")}),
         ("--sort-order", {"choices": ("asc", "desc")}),
     ))
+    command("inspect", "GET", "/assets/inspect", "查重并批量检查缺项", options=(
+        ("--keyword", {}), ("--after-id", {"type": positive_id}), ("--page-size", {"type": int, "default": 50})))
+    command("asset-image", "GET", "/assets/{id}/image", "查看已有封面或交易图片", ids=("id",), options=(
+        ("--kind", {"choices": ("cover", "purchase", "sale"), "default": "cover"}),
+        ("--record-id", {"type": positive_id}), ("--index", {"type": int, "default": 0}))
+    ).add_argument("--output", type=Path, required=True)
     command("get", "GET", "/assets/{id}", "查询物品及购买、出售详情", ids=("id",))
     command("create", "POST", "/assets", "新增物品", body=True)
     command("patch", "PATCH", "/assets/{id}", "局部编辑物品", ids=("id",), body=True)
@@ -83,6 +89,16 @@ def build_parser():
     command("routes", "GET", "/upgrade-routes", "查询升级路线")
     command("route-graph", "GET", "/upgrade-routes/{id}/graph", "查询升级路线图", ids=("id",))
 
+    command("cover-search", "GET", "/images/cover-search", "用公开商品关键词查找封面候选",
+            options=(("--query", {"required": True}),))
+    preview = command("cover-preview", "GET", "/images/cover-preview", "生成方形预览，使用图库、公开直链或本地图片",
+                      options=(("--subject", {"help": "左,上,右,下，各自相对宽高归一到 0–1000"}),))
+    source = preview.add_mutually_exclusive_group(required=True)
+    source.add_argument("--file-id", type=positive_id)
+    source.add_argument("--url")
+    source.add_argument("--file", type=Path, help="在本机处理图片，需要 Pillow")
+    preview.add_argument("--output", type=Path, required=True)
+    preview.set_defaults(query_keys=["subject", "file_id", "url"])
     command("mtphotos-search", "GET", "/images/mtphotos/search", "搜索 MT Photos 私有图库",
             options=(("--query", {"required": True}), ("--mode", {"choices": ("KEYWORD", "CLIP")}),
                      ("--page", {"type": int, "default": 1})))
@@ -117,7 +133,51 @@ def multipart(file_path):
     return "multipart/form-data; boundary=" + boundary, prefix + content + suffix
 
 
+def local_cover(args):
+    """只读原图，在新路径保存不带 EXIF 的正方形 JPEG。"""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        raise ValueError("本地封面处理需要 Pillow 9.1+，可用 python -m pip install -U Pillow 安装") from None
+    if not hasattr(Image, "Transform") or not hasattr(Image, "Resampling"):
+        raise ValueError("本地封面处理需要 Pillow 9.1+")
+    with Image.open(args.file) as source:
+        if source.width * source.height > 40_000_000:
+            raise ValueError("图片尺寸过大，请先缩小原图")
+        image = ImageOps.exif_transpose(source).convert("RGBA")
+    width, height = image.size
+    if args.subject is not None:
+        try:
+            left, top, right, bottom = map(int, args.subject.split(","))
+            if not (0 <= left < right <= 1000 and 0 <= top < bottom <= 1000):
+                raise ValueError()
+        except ValueError:
+            raise ValueError("主体框格式为左,上,右,下，范围 0–1000 且宽高为正") from None
+        center_x = (left + right) * width / 2000
+        center_y = (top + bottom) * height / 2000
+        side = max((right - left) * width, (bottom - top) * height) * 1.12 / 1000
+    else:
+        center_x, center_y, side = width / 2, height / 2, max(width, height)
+    size = max(1, min(1024, round(side)))
+    scale = side / size
+    transform = (scale, 0, center_x - side / 2, 0, scale, center_y - side / 2)
+    square = image.transform((size, size), Image.Transform.AFFINE, transform, resample=Image.Resampling.BICUBIC)
+    result = Image.new("RGB", square.size, "white")
+    result.paste(square, mask=square.getchannel("A"))
+    with args.output.open("xb") as file:
+        result.save(file, format="JPEG", quality=93)
+    return {"file": str(args.output), "mimeType": "image/jpeg", "width": size, "height": size}
+
+
 def call(args):
+    if args.command == "cover-preview" and args.file:
+        return local_cover(args)
+    if args.command == "asset-image":
+        if args.index < 0 or (args.kind == "cover" and (args.record_id or args.index)):
+            raise ValueError("封面只需物品 ID，附件索引从 0 开始")
+        if args.kind != "cover" and not args.record_id:
+            raise ValueError("交易图片需要 --record-id")
+    image_request = args.command in ("asset-image", "cover-preview", "mtphotos-thumbnail")
     base = os.environ.get("DIGILEDGER_API_URL", "").strip().rstrip("/")
     token = os.environ.get("DIGILEDGER_API_TOKEN", "").strip()
     parsed = urllib.parse.urlsplit(base)
@@ -143,15 +203,17 @@ def call(args):
         payload = read_json(args.json_file)
     elif args.command == "upload-image":
         headers["Content-Type"], payload = multipart(args.file)
-    elif args.command == "mtphotos-thumbnail":
+    elif image_request:
         headers["Accept"] = "image/*, application/json"
 
     request = urllib.request.Request(base + path, data=payload, method=args.method, headers=headers)
     with urllib.request.build_opener(NoRedirect).open(request, timeout=30) as response:
-        if args.command == "mtphotos-thumbnail" and response.headers.get_content_type() in IMAGE_TYPES:
+        if image_request and response.headers.get_content_type() in IMAGE_TYPES:
             image = response.read(MAX_MULTIPART_BYTES + 1)
             if not image or len(image) > MAX_MULTIPART_BYTES:
-                raise ValueError("缩略图为空或超过 5 MiB")
+                raise ValueError("图片为空或超过 5 MiB")
+            if args.command == "cover-preview" and not image.startswith(b"\xff\xd8\xff"):
+                raise ValueError("预览未返回 JPEG 图片")
             with args.output.open("xb") as file:
                 file.write(image)
             return {"file": str(args.output), "mimeType": response.headers.get_content_type()}
@@ -160,8 +222,8 @@ def call(args):
         raise ValueError("响应结构错误")
     if envelope.get("code") != 200:
         raise ValueError("API 错误 {}：{}".format(envelope.get("code"), envelope.get("msg", "未知错误")))
-    if args.command == "mtphotos-thumbnail":
-        raise ValueError("未返回缩略图")
+    if image_request:
+        raise ValueError("未返回图片，请核对服务版本和图片来源")
     return envelope.get("data")
 
 
@@ -185,6 +247,8 @@ def main():
         if secret:
             message = message.replace(secret, "<Token 已隐藏>")
         print(message, file=sys.stderr)
+    except FileExistsError:
+        print("输出文件已存在，请指定新的 --output 路径", file=sys.stderr)
     except (OSError, TimeoutError):
         print("调用失败：请检查连接、Token、JSON 字段及系统 API 文档；写请求请先查询结果再重试", file=sys.stderr)
         return 1

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "DigiLedger 对外 Agent API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "对外接口默认关闭。PC 系统设置生成 Token 并选择只读或读写权限。Token 仅保护 /api/open/**；内部管理页面与接口需保留在可信网络或已有网关认证之后。请求/响应字段为 camelCase，筛选参数为 snake_case。写请求无幂等保证，不应盲目自动重试。"
   },
   "servers": [
@@ -17,6 +17,67 @@
     }
   ],
   "paths": {
+    "/assets/{id}/image": {
+      "get": {
+        "operationId":"getAssetImage",
+        "summary":"查看已绑定的本地封面或指定交易的图片附件，附件索引从 0 开始",
+        "parameters":[
+          {"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64","minimum":1}},
+          {"name":"kind","in":"query","schema":{"type":"string","enum":["cover","purchase","sale"],"default":"cover"}},
+          {"name":"record_id","in":"query","schema":{"type":"integer","format":"int64","minimum":1,"description":"交易附件必填"}},
+          {"name":"index","in":"query","schema":{"type":"integer","format":"int32","minimum":0,"default":0}}
+        ],
+        "responses":{
+          "200":{"description":"图片原文件或 JSON 错误","content":{"image/*":{"schema":{"type":"string","format":"binary"}},"application/json":{"schema":{"$ref":"#/components/schemas/Envelope"}}}},
+          "401":{"$ref":"#/components/responses/Unauthorized"},
+          "403":{"$ref":"#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/assets/inspect": {
+      "get": {
+        "operationId": "inspectAssets",
+        "summary": "按 ID 递增批量核对商品，关键词匹配名称、品牌、型号或完整序列号",
+        "parameters": [
+          {"name":"keyword","in":"query","schema":{"type":"string","maxLength":200}},
+          {"name":"after_id","in":"query","schema":{"type":"integer","format":"int64","minimum":0,"default":0}},
+          {"name":"page_size","in":"query","schema":{"type":"integer","format":"int32","minimum":1,"maximum":100,"default":50}}
+        ],
+        "responses": {
+          "200":{"description":"data.records 包含商品和待核对项，存在 nextAfterId 时继续查询","content":{"application/json":{"schema":{"allOf":[{"$ref":"#/components/schemas/Envelope"},{"type":"object","properties":{"data":{"$ref":"#/components/schemas/IntakePage"}}}]}}}},
+          "401":{"$ref":"#/components/responses/Unauthorized"},
+          "403":{"$ref":"#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/images/cover-search": {
+      "get": {
+        "operationId":"searchCoverImages",
+        "summary":"用公开商品关键词查询启用的搜图服务，最多 18 张",
+        "parameters":[{"name":"query","in":"query","required":true,"schema":{"type":"string","minLength":1,"maxLength":200}}],
+        "responses":{
+          "200":{"description":"data 为封面候选数组","content":{"application/json":{"schema":{"allOf":[{"$ref":"#/components/schemas/Envelope"},{"type":"object","properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/CoverCandidate"}}}}]}}}},
+          "401":{"$ref":"#/components/responses/Unauthorized"},
+          "403":{"$ref":"#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/images/cover-preview": {
+      "get": {
+        "operationId":"previewCover",
+        "summary":"预览方形封面，图库 file_id 与公开图片 url 二选一",
+        "parameters":[
+          {"name":"file_id","in":"query","schema":{"type":"integer","format":"int64","minimum":1}},
+          {"name":"url","in":"query","schema":{"type":"string","minLength":1,"maxLength":2048}},
+          {"name":"subject","in":"query","schema":{"type":"string","maxLength":19,"description":"左,上,右,下，各自相对宽高归一到 0–1000。不传则整图留白。"}}
+        ],
+        "responses":{
+          "200":{"description":"JPEG 方图或 JSON 错误，预览不保存","headers":{"X-Cover-SHA256":{"schema":{"type":"string"}}},"content":{"image/jpeg":{"schema":{"type":"string","format":"binary"}},"application/json":{"schema":{"$ref":"#/components/schemas/Envelope"}}}},
+          "401":{"$ref":"#/components/responses/Unauthorized"},
+          "403":{"$ref":"#/components/responses/Forbidden"}
+        }
+      }
+    },
     "/assets": {
       "get": {
         "operationId": "listAssets",
@@ -1226,6 +1287,23 @@
       }
     },
     "schemas": {
+      "IntakePage": {
+        "type":"object",
+        "properties":{
+          "nextAfterId":{"type":"integer","format":"int64","nullable":true},
+          "records":{"type":"array","items":{"type":"object","properties":{
+            "id":{"type":"integer","format":"int64"},"name":{"type":"string"},"model":{"type":"string","nullable":true},
+            "status":{"type":"string"},"issues":{"type":"array","items":{"type":"string"}}
+          }}}
+        }
+      },
+      "CoverCandidate": {
+        "type":"object",
+        "properties":{
+          "thumbUrl":{"type":"string"},"sourceUrl":{"type":"string"},"source":{"type":"string"},
+          "title":{"type":"string","nullable":true},"extra":{"type":"object","additionalProperties":true}
+        }
+      },
       "RelatedLink": {
         "type": "object",
         "properties": {
