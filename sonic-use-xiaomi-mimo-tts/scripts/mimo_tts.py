@@ -83,19 +83,15 @@ def _pick_allowed_tag(raw: str) -> str | None:
     for t in ALLOWED_AUDIO_TAGS:
         if x == _normalize_tag_text(t):
             return t
-    # 包含命中次之
-    for t in ALLOWED_AUDIO_TAGS:
-        if _normalize_tag_text(t) in x or x in _normalize_tag_text(t):
-            return t
     return None
 
 
 def sanitize_inline_audio_tags(text: str) -> str:
-    """清理文案里的括号标签：未知标签直接移除，避免被当正文读出来。"""
+    """清理文案里的括号标签：只规范精确命中项，保留正文。"""
     def repl(m):
         raw = m.group(1)
         ok = _pick_allowed_tag(raw)
-        return f"（{ok}）" if ok else ""
+        return f"（{ok}）" if ok else m.group(0)
 
     # 统一处理全角/半角括号
     text = re.sub(r"（([^（）]{1,30})）", repl, text)
@@ -106,6 +102,12 @@ def sanitize_inline_audio_tags(text: str) -> str:
 def build_styled_text(raw_text: str, styles: list[str], audio_tags: list[str]) -> str:
     # MiMo style control: <style>风格1 风格2</style>放在文本开头
     style_words = [s.strip() for s in styles if s.strip()]
+    prefixes = re.match(r"^(?:\s*<style>[^<]*</style>)+", raw_text)
+    if prefixes:
+        style_words = list(dict.fromkeys(re.findall(r"<style>([^<]+)</style>",prefixes[0]) + style_words))
+        raw_text = raw_text[prefixes.end():]
+    if not raw_text.strip():
+        raise ValueError("缺少朗读正文")
     style_prefix = f"<style>{' '.join(style_words)}</style>" if style_words else ""
 
     # CLI 传入的标签：只保留白名单可识别项
@@ -150,7 +152,7 @@ def generate_text_from_brief(brief: str, api_key: str) -> str:
 
 def enrich_emotion_tags_if_needed(text: str, brief: str, api_key: str, min_tags: int = 5) -> str:
     """若生成文本的括号情绪标签过少，自动做一次增强改写。"""
-    tag_count = text.count("（")
+    tag_count = sum(bool(_pick_allowed_tag(t)) for t in re.findall(r"[（(]([^（）()]+)[）)]", text))
     if tag_count >= min_tags:
         return text
 
@@ -193,7 +195,10 @@ def synthesize(text: str, user_context: str, voice: str, out_format: str, api_ke
 
 
 def run_cmd(cmd: list[str]) -> tuple[int, str]:
-    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, type(exc).__name__
     return p.returncode, p.stdout
 
 
@@ -217,7 +222,7 @@ def convert_to_amr(input_audio: str, output_amr: str, docker_image: str = "jrott
             "-c:a", "libopencore_amrnb", dst,
         ]
         code, out = run_cmd(local_cmd)
-        if code == 0:
+        if code == 0 and Path(dst).is_file() and Path(dst).stat().st_size > 6:
             return {"ok": True, "method": "local-ffmpeg", "log": out}
 
     # 2) fallback to docker ffmpeg with libopencore_amrnb
@@ -233,7 +238,7 @@ def convert_to_amr(input_audio: str, output_amr: str, docker_image: str = "jrott
         "-c:a", "libopencore_amrnb", f"/work/{out_name}",
     ]
     code, out = run_cmd(docker_cmd)
-    if code == 0 and Path(dst).exists():
+    if code == 0 and Path(dst).is_file() and Path(dst).stat().st_size > 6:
         return {"ok": True, "method": "docker-ffmpeg", "log": out, "docker_image": docker_image}
 
     return {
@@ -264,6 +269,10 @@ def main():
     p.add_argument("--print-text", action="store_true", help="Print final synthesized text")
 
     args = p.parse_args()
+    if args.out and Path(args.out).suffix.lower() in (".txt", ".amr"):
+        p.error("原音频不能覆盖文稿或转换文件")
+    if not (args.brief or args.text or "").strip():
+        p.error("缺少文本或主题")
     if not args.api_key:
         print("ERROR: Missing API key. Set MIMO_API_KEY or pass --api-key", file=sys.stderr)
         sys.exit(2)
@@ -273,9 +282,6 @@ def main():
         raw_text = enrich_emotion_tags_if_needed(raw_text, args.brief, args.api_key)
     else:
         raw_text = args.text
-
-    # 对文案里的括号标签做一次清理，尽量避免“标签被朗读”
-    raw_text = sanitize_inline_audio_tags(raw_text)
 
     styles = list(args.style)
     if args.auto_style:
@@ -296,7 +302,10 @@ def main():
 
     default_dir = os.path.expanduser("~/.openclaw/audio")
     os.makedirs(default_dir, exist_ok=True)
-    out = args.out or os.path.join(default_dir, f"mimo_tts_{int(time.time())}.{args.format}")
+    out = args.out or os.path.join(default_dir, f"mimo_tts_{time.time_ns()}.{args.format}")
+    if not audio:
+        raise SystemExit("未获得音频")
+    os.makedirs(os.path.dirname(os.path.abspath(out)),exist_ok=True)
     with open(out, "wb") as f:
         f.write(audio)
 

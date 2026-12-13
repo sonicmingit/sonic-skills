@@ -2,7 +2,7 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-12-11**。当前共 **19 个技能**。
+最后更新：**2026-12-13**。当前共 **19 个技能**。
 
 ## 分类与命名
 
@@ -43,9 +43,9 @@
 |---|---|---|
 | sonic-use-墨水屏控制 | [sonic-use-dot](sonic-use-dot/SKILL.md) | 通过 Dot API 向 Quote/0 墨水屏推送文字或图片，并查询设备状态及内容。 |
 | sonic-use-Gemini图片生成 | [sonic-use-gemini-image](sonic-use-gemini-image/SKILL.md) | 通过兼容 OpenAI 的 API 调用 Gemini 图片模型，支持自定义接口地址。 |
-| sonic-use-横纵分析与得到笔记 | [sonic-use-khazix-analysis-getnote](sonic-use-khazix-analysis-getnote/SKILL.md) | 对产品、公司或技术开展横纵分析，生成 PDF 研究报告，并保存到得到笔记。 |
+| sonic-use-横纵分析与得到笔记 | [sonic-use-khazix-analysis-getnote](sonic-use-khazix-analysis-getnote/SKILL.md) | 对产品、公司或技术开展横纵分析，生成 PDF 研究报告，按授权保存到得到笔记并核对归档。 |
 | sonic-use-写作与飞书笔记 | [sonic-use-khazix-feishu-note](sonic-use-khazix-feishu-note/SKILL.md) | 根据主题调用写作规范产出文章，并保存到指定飞书知识库目录。 |
-| sonic-use-局域网打印 | [sonic-use-lan-printing](sonic-use-lan-printing/SKILL.md) | 使用 CUPS 打印文件、管理打印队列及排错，支持试卷答案尾页识别与预处理。 |
+| sonic-use-局域网打印 | [sonic-use-lan-printing](sonic-use-lan-printing/SKILL.md) | 使用 CUPS 打印文件、管理打印队列及排错，支持识别试卷答案尾页，预处理失败停止提交。 |
 | sonic-use-MiniMax图片生成 | [sonic-use-minimax-image](sonic-use-minimax-image/SKILL.md) | 使用 MiniMax 接口完成文生图和图生图。 |
 | sonic-use-小米MiMo语音 | [sonic-use-xiaomi-mimo-tts](sonic-use-xiaomi-mimo-tts/SKILL.md) | 将文本或朗读稿转换为语音，支持带风格的朗读稿和语音回复流程。 |
 
@@ -53,7 +53,7 @@
 
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
-| sonic-svc-3D打印机状态 | [sonic-svc-printer-status](sonic-svc-printer-status/SKILL.md) | 通过 Home Assistant 查询拓竹 H2C 和 A1Mini 状态，结合摄像头截图分析并发送报告。 |
+| sonic-svc-3D打印机状态 | [sonic-svc-printer-status](sonic-svc-printer-status/SKILL.md) | 通过 Home Assistant 查询拓竹 H2C 和 A1Mini 状态，区分未知与估计状态，按需附图发送。 |
 | sonic-svc-耗材管理 | [sonic-svc-spoolman](sonic-svc-spoolman/SKILL.md) | 使用 Spoolman MCP 或开放 API 入库、补录采购与色值、记录耗材消耗及设备维护。 |
 | sonic-svc-数码账本 | [sonic-svc-digiledger](sonic-svc-digiledger/SKILL.md) | 通过 DigiLedger MCP 或开放 API 管理数码账本，识别商品照片和订单，维护购买、出售及附件。 |
 
@@ -63,7 +63,7 @@
 |---|---|---|
 | sonic-ops-规范部署 | [sonic-ops-deploy](sonic-ops-deploy/SKILL.md) | 生成或执行 Docker 部署，整理已有目录，保留实例配置与数据，处理代码更新、配置合并和失败恢复。 |
 | sonic-ops-飞书插件运维 | [sonic-ops-openclaw-lark](sonic-ops-openclaw-lark/SKILL.md) | 在官方自动升级失败时，备份并手动更新 OpenClaw 飞书插件，检查配置和升级结果。 |
-| sonic-ops-T3配置同步 | [sonic-ops-t3-config-sync](sonic-ops-t3-config-sync/SKILL.md) | 备份、恢复或同步 T3 Code 应用配置（账号、设置、MCP 服务器等）到指定目录，支持重装或换机后一键还原。 |
+| sonic-ops-T3配置同步 | [sonic-ops-t3-config-sync](sonic-ops-t3-config-sync/SKILL.md) | 备份、恢复或同步 T3 Code 应用配置（账号、设置、MCP 服务器等）到指定目录，支持可选聊天数据备份、清单校验和分阶段恢复。 |
 
 ## 使用与同步
 

@@ -33,3 +33,5 @@
 用 verify 检查归档并比对 manifest 的 app_elf_sha256；短 hash 必须唯一匹配。只有匹配后用 `riscv32-esp-elf-addr2line -pfiaC -e <matching.elf> <addresses>` 解码 PC 和可信栈帧，原始栈字不是全为返回地址。无符号仅报告日志能证明之事，不重建当前源码冒充旧 ELF。
 
 按证据检查栈/局部缓冲、分配失败/最大连续堆、UI 线程/字体、外设初始化及退出后回调。不得禁用 watchdog/栈保护、隐藏缺字或无预算地增大所有栈。仅诊断时新探针/重编译/实验是建议；获修复任务后做最小有依据更改、回归检查和正常交付。
+
+模板验收时，对 assets/passport-console-template.zip 按原始字节算 SHA-256，与 references/content-hashes.json 中对应值比较。校验通过后先列成员，拒绝绝对路径、上级跳转、链接和同名冲突。仅解压到独立空目录，逐项合入目标项目。已有项目只迁移所需部分，保留现有业务配置。校验不符先查来源，不重算清单掩盖差异。

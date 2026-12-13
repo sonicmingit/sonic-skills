@@ -5,12 +5,14 @@ description: 通过 CUPS 检查和使用局域网打印机，打印 PDF、图片
 
 # sonic-use-局域网打印
 
-提供一套可复用的“局域网打印”工作流：检查 CUPS/队列 → 测试打印 → 打印文件 → 排障。
+先确认队列、份数和范围。只预览用 `bash scripts/prepare_pdf_for_print.sh 输入.pdf 新文件.pdf`。扫描件空页会触发 OCR，无法识别或裁剪验证失败即停止。试题和答案混排、尾窗未覆盖或严禁泄露答案时，人工核对页界再提交。仅明确要求全文时绕过裁剪。测试页、取消任务与更改默认队列须在请求范围内。报告作业号，提交后查询失败不重打。
+
+提供一套可复用的“局域网打印”工作流：检查 CUPS/队列 → 按需测试 → 打印文件 → 排障。
 
 ## 快速开始（最常用）
 
 ### 试卷 PDF：自动跳过“答案页”（尾页）
-当用户发来 PDF 并且文本中命中“试卷/考试/模拟/复习/语文/数学/英语…”等关键词时，本技能会在打印前自动扫描**最后 3 页**，如果发现“答案/参考答案/解析/Answer Key”等关键词，则只打印答案页之前的页面。
+当用户发来 PDF 并且文本中命中“试卷/考试/模拟/复习/语文/数学/英语…”等关键词时，本技能会在打印前自动扫描**最后 3 页**，如果发现“答案/参考答案/解析/Answer Key”等独立标题，则只打印答案页之前的页面。
 
 可调参数（环境变量）：
 - `EXAM_MODE=off`：关闭该行为（总是打印全部页）
@@ -39,7 +41,7 @@ echo "OpenClaw test page $(date)" | lp -d Brother_T725DW -t "OpenClaw test page"
 
 ### 4) 打印一个文件（PDF/图片/文本）
 ```bash
-lp -d Brother_T725DW /path/to/file.pdf
+PRINTER=Brother_T725DW bash scripts/print_file.sh /path/to/file.pdf
 ```
 
 ## 打印任务处理流程
@@ -66,7 +68,7 @@ lpstat -d
 ### 步骤 3 — 打印与队列观察
 - 打印：
 ```bash
-lp -d Brother_T725DW <file>
+PRINTER=Brother_T725DW bash scripts/print_file.sh "文件路径"
 ```
 - 查看队列：
 ```bash
@@ -93,7 +95,7 @@ cupsaccept Brother_T725DW || true
 3) 取消任务：
 ```bash
 cancel Brother_T725DW-<JOBID>
-# 或清空该队列
+# 仅明确授权清空整个队列时使用
 cancel -a Brother_T725DW
 ```
 

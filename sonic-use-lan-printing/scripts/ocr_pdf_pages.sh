@@ -6,7 +6,7 @@ set -euo pipefail
 
 PDF="$1"
 PAGES_SPEC="$2"  # e.g. "1-2,38-40" or "1" or "5-7"
-LANG="${OCR_LANG:-chi_sim+eng}"
+OCR_LANGUAGE="${OCR_LANG:-chi_sim+eng}"
 DPI="${OCR_DPI:-200}"
 
 if [[ -z "$PDF" || ! -f "$PDF" ]]; then
@@ -43,6 +43,7 @@ seen=set(); out=[]
 for n in nums:
   if n not in seen:
     seen.add(n); out.append(n)
+if not out or min(out)<1: sys.exit(2)
 print('\n'.join(str(n) for n in out))
 PY
 
@@ -50,16 +51,7 @@ while read -r p; do
   [[ -z "$p" ]] && continue
   IMG_PREFIX="$TMPDIR/p${p}"
   # Render one page to PNG
-  pdftoppm -f "$p" -l "$p" -r "$DPI" -png "$PDF" "$IMG_PREFIX" >/dev/null 2>&1 || true
-  IMG="$IMG_PREFIX-$(printf "%d" "$p").png"
-  # poppler naming may also be $IMG_PREFIX-1.png for single page; fallback
-  if [[ ! -f "$IMG" ]]; then
-    IMG="$IMG_PREFIX-1.png"
-  fi
-  if [[ ! -f "$IMG" ]]; then
-    continue
-  fi
-  # OCR to txt (stdout)
-  tesseract "$IMG" stdout -l "$LANG" 2>/dev/null || true
-  echo "\n"
+  pdftoppm -singlefile -f "$p" -l "$p" -r "$DPI" -png "$PDF" "$IMG_PREFIX"
+  tesseract "$IMG_PREFIX.png" stdout -l "$OCR_LANGUAGE"
+  echo
 done <"$TMPDIR/pages.txt"

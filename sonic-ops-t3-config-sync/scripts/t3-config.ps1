@@ -19,14 +19,17 @@ param(
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
-    [string]$Argument
+    [string]$Argument,
+
+    [switch]$IncludeUserData
 )
 
 $ErrorActionPreference = 'Stop'
 
 # ---------- 路径与常量 ----------
 $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
-$SourceDir  = Join-Path $env:APPDATA 't3code-v2'
+$DesktopDataDir = Join-Path $env:APPDATA 't3code-v2'
+$ServerDataDir  = Join-Path $env:USERPROFILE '.t3\userdata'
 $ConfigDir  = Join-Path $env:LOCALAPPDATA 't3-config-sync'
 $ConfigFile = Join-Path $ConfigDir 'config.json'
 
@@ -96,75 +99,122 @@ function Set-BackupDir {
     Write-Step "备份目录已设置为：$full"
 }
 
-# 检测 T3 Code 相关进程
+# 检测桌面客户端及 T3 后台服务进程。后台服务会持续写入 userdata 中的 SQLite 数据库。
 function Get-T3Processes {
-    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like 'T3 Code*' -or ($_.ExecutablePath -and $_.ExecutablePath -match 't3code') }
+    Get-CimInstance Win32_Process -ErrorAction Stop |
+        Where-Object {
+            $_.Name -like 'T3 Code*' -or
+            $_.Name -match '^t3code(-server)?(\.exe)?$' -or
+            ($_.ExecutablePath -and $_.ExecutablePath -match 't3code') -or
+            ($_.CommandLine -and $_.CommandLine -match '(?i)t3code.*server|[\\/]t3(\.exe)?\s+(server|service)')
+        }
+}
+
+function Get-T3RunningTasks {
+    Get-ScheduledTask -ErrorAction Stop |
+        Where-Object { ($_.TaskName -match '(?i)t3code|t3-code') -and $_.State -eq 'Running' }
 }
 
 # 校验 T3 Code 已退出（恢复前必须）
 function Assert-T3Closed {
     param([string]$Action)
     $procs = Get-T3Processes
-    if ($procs) {
-        Write-Err "检测到 T3 Code 正在运行（$($procs.Count) 个进程）。"
-        Write-Err "请先完全退出 T3 Code，再执行 $Action。"
-        throw "T3 Code 正在运行，无法继续 $Action。"
+    $tasks = Get-T3RunningTasks
+    if ($procs -or $tasks) {
+        if ($procs) { Write-Err "检测到 T3 Code 客户端或服务进程（$(@($procs).Count) 个）。" }
+        if ($tasks) { Write-Err "检测到 T3 Code 后台任务仍在运行（$(@($tasks).Count) 个）。" }
+        Write-Err "请退出 T3 Code，并停止仍在运行的 T3 后台服务，再执行 $Action。"
+        throw "T3 Code 客户端或后台服务仍在运行，无法继续 $Action。"
     }
 }
 
 function Get-BackupsRoot {
-    Join-Path (Get-BackupDir) 'backups'
+    $root = [IO.Path]::GetFullPath((Join-Path (Get-BackupDir) 'backups'))
+    foreach ($path in @($DesktopDataDir, $ServerDataDir)) {
+        $data = [IO.Path]::GetFullPath($path).TrimEnd('\') + '\'
+        if (($root + '\').StartsWith($data, 'OrdinalIgnoreCase') -or $data.StartsWith(($root + '\'), 'OrdinalIgnoreCase')) {
+            throw '备份路径与数据目录重叠。'
+        }
+    }
+    return $root
 }
 
 # 列出已存在的备份目录（按时间戳升序）
 function Get-ExistingBackups {
     $root = Get-BackupsRoot
     if (-not (Test-Path $root)) { return @() }
-    Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue |
+    Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop |
         Where-Object { $_.Name -match '^\d{8}-\d{6}$' } |
         Sort-Object Name
 }
 
 # ---------- 命令实现 ----------
 function Invoke-Backup {
-    param([string]$Note)
+    param([string]$Note, [switch]$IncludeUserData)
     Assert-BackupDirConfirmed
-    $procs = Get-T3Processes
-    if ($procs) {
-        Write-Warn "T3 Code 正在运行，备份结果可能不一致，建议先退出 T3 Code 再备份。"
-    }
+    Assert-T3Closed -Action '备份'
 
-    if (-not (Test-Path $SourceDir)) {
-        throw "未找到 T3 Code 配置目录：$SourceDir"
+    if (-not (Test-Path $DesktopDataDir)) {
+        throw "未找到 T3 Code 桌面数据目录：$DesktopDataDir"
     }
 
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $dest  = Join-Path (Get-BackupsRoot) $stamp
-    New-Item -ItemType Directory -Path $dest -Force | Out-Null
-
-    Write-Step "开始备份：$SourceDir -> $dest"
+    while (Test-Path $dest) {
+        Start-Sleep -Milliseconds 1100
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+        $dest  = Join-Path (Get-BackupsRoot) $stamp
+    }
+    $final = $dest
+    $dest = "$final.partial-$([guid]::NewGuid())"
+    [IO.Directory]::CreateDirectory($dest) | Out-Null
 
     $excludeArgs = @()
     foreach ($d in $ExcludeDirs) { $excludeArgs += '/XD'; $excludeArgs += $d }
 
-    robocopy $SourceDir $dest /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NP @excludeArgs | Out-Null
-    $rc = $LASTEXITCODE
-    if ($rc -ge 16) { throw "备份复制失败，robocopy 返回码 $rc" }
-    if (($rc -band 8) -ne 0) {
-        Write-Warn "部分文件未能复制（返回码 $rc），通常是 T3 Code 运行中锁定的临时文件；其余配置已备份。若要完整一致，请退出 T3 Code 后再备份。"
+    $included = [System.Collections.Generic.List[string]]::new()
+    $sources = @(@{ Name = 'desktop'; Path = $DesktopDataDir })
+    if ($IncludeUserData) {
+        $sources += @{ Name = 'userdata'; Path = $ServerDataDir }
+    } else {
+        Write-Step '按本次选择跳过服务端 userdata（聊天数据库、附件和服务端设置）。'
+    }
+
+    foreach ($source in $sources) {
+        if (-not (Test-Path $source.Path)) {
+            if ($source.Name -eq 'userdata') {
+                Write-Warn "未找到服务端用户数据目录，聊天记录和服务端附件不会包含在本次备份中：$($source.Path)"
+                continue
+            }
+            throw "未找到 T3 Code 桌面数据目录：$($source.Path)"
+        }
+
+        $sourceDest = Join-Path $dest $source.Name
+        New-Item -ItemType Directory -Path $sourceDest -Force | Out-Null
+        Write-Step "备份 $($source.Name)：$($source.Path) -> $sourceDest"
+        $options = @()
+        if ($source.Name -eq 'desktop') { $options = $excludeArgs }
+        robocopy $source.Path $sourceDest /XJ /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NP @options | Out-Null
+        $rc = $LASTEXITCODE
+        if ($rc -ge 16 -or (($rc -band 8) -ne 0)) { throw "备份 $($source.Name) 复制失败，robocopy 返回码 $rc" }
+        if (!(Get-ChildItem -LiteralPath $sourceDest -Recurse -Force -File | Select-Object -First 1)) {
+            throw "备份内容为空，停止发布：$sourceDest"
+        }
+        $included.Add($source.Name)
     }
 
     # 写入备份清单（含备注；恢复时会跳过该文件，不会带入配置目录）
     $manifest = [ordered]@{
         timestamp = $stamp
-        source    = $SourceDir
+        format    = 2
+        sources   = $included.ToArray()
         note      = $Note
         createdBy = 'sonic-ops-t3-config-sync'
     }
     $manifest | ConvertTo-Json | Set-Content -Path (Join-Path $dest 'backup-manifest.json') -Encoding UTF8
 
-    Write-Step "备份完成：$dest"
+    [IO.Directory]::Move($dest, $final)
+    Write-Step "备份完成：$final"
     if ($Note) { Write-Step "备注：$Note" }
     Write-Step "备份目录：$(Get-BackupDir)"
 }
@@ -174,7 +224,7 @@ function Invoke-Restore {
     Assert-BackupDirConfirmed
     Assert-T3Closed -Action '恢复'
 
-    $backups = Get-ExistingBackups
+    $backups = @(Get-ExistingBackups)
     if ($backups.Count -eq 0) { throw "没有找到任何备份，请先执行备份。" }
 
     if ($Stamp) {
@@ -184,23 +234,83 @@ function Invoke-Restore {
         $target = $backups | Select-Object -Last 1
     }
 
-    # 恢复前先把当前配置备份一份，防止误操作
-    Write-Step "恢复前先备份当前配置…"
-    Invoke-Backup -Note '恢复前的自动备份'
-
-    Write-Step "开始恢复：$($target.FullName) -> $SourceDir"
-
-    if (Test-Path $SourceDir) {
-        Get-ChildItem -Path $SourceDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+    # 新备份使用 desktop/ 与 userdata/ 子目录；旧版备份根目录本身就是桌面数据。
+    $desktopBackup = Join-Path $target.FullName 'desktop'
+    $userdataBackup = Join-Path $target.FullName 'userdata'
+    $manifestPath = Join-Path $target.FullName 'backup-manifest.json'
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($manifest.timestamp -ne $target.Name -or $manifest.createdBy -ne 'sonic-ops-t3-config-sync') {
+        throw '备份清单来源或时间戳不符，停止恢复。'
+    }
+    $legacyBackup = $null -eq $manifest.format -or $manifest.format -eq 1
+    $restoreUserData = $false
+    if ($legacyBackup) {
+        if ((Test-Path -LiteralPath $desktopBackup) -or (Test-Path -LiteralPath $userdataBackup)) { throw '旧版清单与目录不符。' }
     } else {
-        New-Item -ItemType Directory -Path $SourceDir -Force | Out-Null
+        if ($manifest.format -ne 2 -or $manifest.sources -isnot [array] -or $manifest.sources -notcontains 'desktop' -or
+            @($manifest.sources | Where-Object { $_ -notin 'desktop','userdata' }).Count -gt 0) { throw '未知备份格式或缺少桌面数据。' }
+        $restoreUserData = $manifest.sources -contains 'userdata'
+        if ($restoreUserData -ne (Test-Path -LiteralPath $userdataBackup -PathType Container)) { throw 'userdata 与清单不符。' }
+    }
+    $paths = @($target.FullName, $DesktopDataDir)
+    if ($restoreUserData) { $paths += $ServerDataDir }
+    foreach ($path in $paths) {
+        if (Test-Path -LiteralPath $path) {
+            if ((Get-Item -LiteralPath $path -Force).LinkType -in 'Junction','SymbolicLink') { throw "拒绝目录链接：$path" }
+            if (Get-ChildItem -LiteralPath $path -Force -Recurse | Where-Object { $_.LinkType -in 'Junction','SymbolicLink' } | Select-Object -First 1) { throw '数据内有链接，请人工核对。' }
+        }
     }
 
-    robocopy $target.FullName $SourceDir /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NP /XF backup-manifest.json | Out-Null
-    $rc = $LASTEXITCODE
-    if ($rc -ge 16) { throw "恢复复制失败，robocopy 返回码 $rc" }
-    if (($rc -band 8) -ne 0) {
-        Write-Warn "恢复时部分文件未能复制（返回码 $rc）。"
+    if ($legacyBackup) {
+        $desktopBackup = $target.FullName
+        Write-Warn '这是旧版备份，只包含桌面客户端数据；恢复时会保留当前服务端 userdata（包括聊天记录）。'
+    }
+
+    $restorePairs = @(@{ Name = 'desktop'; Backup = $desktopBackup; Target = $DesktopDataDir })
+    if ($restoreUserData) {
+        $restorePairs += @{ Name = 'userdata'; Backup = $userdataBackup; Target = $ServerDataDir }
+    } elseif (-not $legacyBackup) {
+        Write-Warn '该备份不含 userdata；现有聊天记录和服务端数据将保留。'
+    }
+
+    # 先复制到各自同卷的独立目录。所有副本就绪后才切换，失败时恢复旧目录。
+    $runId = [guid]::NewGuid().ToString('N')
+    foreach ($pair in $restorePairs) {
+        $pair.Stage = "$($pair.Target).stage-$runId"
+        $pair.Old = "$($pair.Target).old-$runId"
+        $options = @()
+        if ($legacyBackup) { $options = @('/XF','backup-manifest.json') }
+        robocopy $pair.Backup $pair.Stage /E /XJ /COPY:DAT /R:1 /W:1 /NFL /NDL /NP @options | Out-Null
+        if ($LASTEXITCODE -ge 8 -or !(Get-ChildItem -LiteralPath $pair.Stage -Recurse -File -Force | Select-Object -First 1)) {
+            throw "恢复副本为空或复制失败，原目录未切换：$($pair.Stage)"
+        }
+    }
+    if (Test-Path -LiteralPath $DesktopDataDir) {
+        Invoke-Backup -Note '恢复前的自动备份' -IncludeUserData:$restoreUserData
+    } elseif ($restoreUserData -and (Test-Path -LiteralPath $ServerDataDir)) {
+        throw '仅存在服务端数据，请先单独保护该目录再恢复。'
+    }
+    Assert-T3Closed -Action '切换目录'
+    $started = @()
+    try {
+        foreach ($pair in $restorePairs) {
+            if ([IO.Directory]::Exists($pair.Target)) {
+                [IO.Directory]::Move($pair.Target, $pair.Old)
+                Write-Step "保留原目录：$($pair.Old)"
+            }
+            $started += $pair
+            [IO.Directory]::Move($pair.Stage, $pair.Target)
+            $pair.Switched = $true
+        }
+    } catch {
+        [array]::Reverse($started)
+        foreach ($pair in $started) {
+            try {
+                if ($pair.Switched) { [IO.Directory]::Move($pair.Target, $pair.Stage) }
+                if ([IO.Directory]::Exists($pair.Old)) { [IO.Directory]::Move($pair.Old, $pair.Target) }
+            } catch { Write-Err "自动回退失败，保留现场：$($pair.Old)" }
+        }
+        throw
     }
 
     Write-Step "恢复完成，请重新打开 T3 Code。"
@@ -209,7 +319,7 @@ function Invoke-Restore {
 function Invoke-List {
     Assert-BackupDirConfirmed
     Write-Step "备份目录：$(Get-BackupDir)"
-    $backups = Get-ExistingBackups
+    $backups = @(Get-ExistingBackups)
     if ($backups.Count -eq 0) {
         Write-Host "（暂无备份）"
         return
@@ -247,8 +357,9 @@ function Show-Help {
 用法：t3-config.ps1 <命令> [参数]
 
 命令：
-  backup            备份当前 T3 Code 配置
-  backup <备注>     备份并附带备注
+  backup            备份桌面配置（默认不包含 userdata）
+  backup <备注>     备份桌面配置并附带备注
+  backup -IncludeUserData  同时备份服务端 userdata（聊天数据库、附件等）
   restore           恢复最近一次备份
   restore <时间戳>  恢复指定备份（时间戳格式 yyyyMMdd-HHmmss）
   list              列出所有备份
@@ -256,7 +367,8 @@ function Show-Help {
   show-dir          查看当前备份目录
   help              显示本帮助
 
-源目录：$SourceDir
+桌面数据：$DesktopDataDir
+服务端用户数据（对话数据库、附件等）：$ServerDataDir
 默认备份目录：$DefaultBackupDir
 "@
 }
@@ -264,7 +376,7 @@ function Show-Help {
 # ---------- 入口 ----------
 try {
     switch ($Command) {
-        'backup'   { Invoke-Backup -Note $Argument }
+        'backup'   { Invoke-Backup -Note $Argument -IncludeUserData:$IncludeUserData }
         'restore'  { Invoke-Restore -Stamp $Argument }
         'list'     { Invoke-List }
         'set-dir'  { Set-BackupDir -Path $Argument }

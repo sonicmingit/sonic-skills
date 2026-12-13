@@ -6,12 +6,10 @@ import json
 import sys
 import os
 import argparse
-import urllib.request
-import urllib.error
-from datetime import datetime
+import spoolman_api
+import io
+import contextlib
 
-# ============ 配置 ============
-BASE_URL = "http://10.0.1.30:7910"
 COLORS_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "colors.json")
 TYPES_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "filament_types.json")
 BRANDS_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "brand_mapping.json")
@@ -379,235 +377,15 @@ def extract_color_name(name, colors_map):
     else:
         return name
 
-def api_request(method, path, data=None):
-    """发送 API 请求"""
-    url = f"{BASE_URL}{path}"
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    
-    try:
-        if method == "GET":
-            req = urllib.request.Request(url, headers=headers, method="GET")
-        elif method == "POST":
-            req = urllib.request.Request(url, headers=headers, data=json.dumps(data).encode(), method="POST")
-        elif method == "PUT":
-            req = urllib.request.Request(url, headers=headers, data=json.dumps(data).encode(), method="PUT")
-        elif method == "DELETE":
-            req = urllib.request.Request(url, headers=headers, method="DELETE")
-        else:
-            raise ValueError(f"不支持的 HTTP 方法: {method}")
-        
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            resp_data = resp.read().decode()
-            if resp_data:
-                return json.loads(resp_data)
-            return {"success": True, "data": None}
-    except urllib.error.HTTPError as e:
-        error_body = e.read().decode() if e.fp else ""
-        try:
-            error_json = json.loads(error_body) if error_body else {}
-            return {"success": False, "message": error_json.get("message", str(e)), "data": None}
-        except:
-            return {"success": False, "message": f"HTTP {e.code}: {error_body[:200]}", "data": None}
-    except Exception as e:
-        return {"success": False, "message": str(e), "data": None}
+def call(method,path,body=None,key=None):
+    payload = json.dumps(body,allow_nan=False).encode() if body is not None else None
+    with contextlib.redirect_stdout(io.StringIO()) as buf:
+        rc = spoolman_api.request(method,path,payload,key)
+    if rc:
+        raise SystemExit(buf.getvalue() or "请求失败，请先核对状态")
+    return json.loads(buf.getvalue())["data"]
 
-def find_or_create_vendor(brand_name):
-    """查找或创建供应商"""
-    result = api_request("GET", f"/api/v1/vendors?name={urllib.request.quote(brand_name)}")
-    
-    if result.get("success") and result.get("data"):
-        vendors = result["data"]
-        if isinstance(vendors, list) and len(vendors) > 0:
-            for v in vendors:
-                if v.get("name") == brand_name:
-                    print(f"✅ 找到供应商: {v['name']} (ID: {v['id']})")
-                    return v["id"]
-    
-    print(f"📦 供应商 '{brand_name}' 不存在，正在创建...")
-    result = api_request("POST", "/api/v1/vendors", {"name": brand_name})
-    
-    if result.get("success"):
-        vendor_id = result["data"]["id"]
-        print(f"✅ 供应商创建成功: {brand_name} (ID: {vendor_id})")
-        return vendor_id
-    else:
-        raise Exception(f"创建供应商失败: {result.get('message')}")
 
-def find_filament(name, vendor_id):
-    """查找耗材"""
-    result = api_request("GET", f"/api/v1/filaments?name={urllib.request.quote(name)}&vendorId={vendor_id}")
-    
-    if result.get("success") and result.get("data"):
-        filaments = result["data"]
-        if isinstance(filaments, list) and len(filaments) > 0:
-            for f in filaments:
-                if f.get("name") == name and f.get("vendorId") == vendor_id:
-                    print(f"✅ 找到耗材: {f['name']} (ID: {f['id']})")
-                    return f["id"]
-    return None
-
-def create_filament(name, vendor_id, material, color_hex, price):
-    """创建耗材"""
-    filament_data = {
-        "name": name,
-        "vendorId": vendor_id,
-        "material": material,
-        "price": price if price else 0,
-        "density": 1.24,
-        "diameter": 1.75,
-        "weight": 1000,
-        "spoolWeight": 0
-    }
-    
-    if color_hex:
-        filament_data["colorHex"] = color_hex
-    
-    print(f"📦 创建耗材: {name}...")
-    result = api_request("POST", "/api/v1/filaments", filament_data)
-    
-    if result.get("success"):
-        filament_id = result["data"]["id"]
-        print(f"✅ 耗材创建成功: {name} (ID: {filament_id})")
-        return filament_id
-    else:
-        raise Exception(f"创建耗材失败: {result.get('message')}")
-
-def create_spool(filament_id, price, location, registered_date, weight=1000, buy_date=None, shop=None):
-    """创建线轴"""
-    date_str = buy_date if buy_date else (registered_date[:10] if len(registered_date) > 10 else "")
-    
-    spool_data = {
-        "filamentId": filament_id,
-        "price": price if price else 0,
-        "location": location if location else "",
-        "registered": registered_date,
-        "initialWeight": weight,
-        "usedWeight": 0,
-        "archived": False,
-        "customFields": {
-            "buy_date": date_str,
-            "shop": shop if shop else location
-        }
-    }
-    
-    print(f"📦 创建线轴 (位置: {location}, 购买日期: {date_str})...")
-    print(f"   自定义字段: buy_date={date_str}, shop={shop if shop else location}")
-    result = api_request("POST", "/api/v1/spools", spool_data)
-    
-    if result.get("success"):
-        spool = result["data"]
-        print(f"✅ 线轴创建成功! ID: {spool['id']}, 位置: {spool['location']}")
-        return spool
-    else:
-        raise Exception(f"创建线轴失败: {result.get('message')}")
-
-def add_filament_record(brand, name, material, color, price, location, weight=1000, purchase_date=None):
-    """
-    添加新耗材记录的主流程
-    
-    流程:
-    1. 从名称中提取纯颜色名（去材料前缀）
-    2. 解析材料类型（PETG Matte 等）
-    3. 转换颜色 HEX
-    4. 查找/创建供应商
-    5. 查找/创建耗材（名称只用颜色）
-    6. 创建线轴
-    """
-    colors_map = load_colors()
-    
-    # Step 0: 提取纯颜色名
-    extracted_color = extract_color_name(name, colors_map)
-    print(f"🎨 颜色名提取: '{name}' -> '{extracted_color}'")
-    
-    # 用户单独提供 color 时优先用用户提供的
-    final_color = color if color else extracted_color
-    
-    # Step 1: 颜色转换
-    color_hex, color_display = color_to_hex(final_color, colors_map)
-    color_not_found = color_hex is None
-    
-    if color_hex:
-        note = " (映射表未找到，使用近似值)" if color_not_found else ""
-        print(f"🎨 颜色: {final_color} -> {color_hex}{note}")
-    else:
-        color_hex = "#808080"  # 灰色占位
-        print(f"🎨 颜色: {final_color} -> {color_hex} (未找到映射，使用占位值)")
-    
-    # Step 2: 材料类型解析
-    material_resolved = resolve_filament_type(name, material)
-    
-    # Step 3: 耗材名称 = 纯颜色名
-    filament_name = extracted_color
-    print(f"📝 耗材名称: {filament_name}")
-    
-    # 购买日期
-    if not purchase_date:
-        purchase_date = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    else:
-        purchase_date = purchase_date + "T00:00:00"
-    print(f"📅 购买日期: {purchase_date}")
-    
-    # Step 4: 供应商
-    brand_resolved = resolve_brand(brand)
-    print(f"\n{'='*50}")
-    print(f"Step 1: 处理供应商 '{brand_resolved}'")
-    print(f"{'='*50}")
-    vendor_id = find_or_create_vendor(brand_resolved)
-    
-    # Step 5: 耗材
-    print(f"\n{'='*50}")
-    print(f"Step 2: 查找耗材 '{filament_name}'")
-    print(f"{'='*50}")
-    filament_id = find_filament(filament_name, vendor_id)
-    filament_exists = filament_id is not None
-    
-    if not filament_exists:
-        print(f"\n{'='*50}")
-        print(f"Step 3: 创建新耗材 '{filament_name}' (material: {material_resolved})")
-        print(f"{'='*50}")
-        filament_id = create_filament(filament_name, vendor_id, material_resolved, color_hex, price)
-    else:
-        print(f"\n⚠️ 耗材已存在，跳过创建步骤")
-    
-    date_str = purchase_date[:10] if len(purchase_date) > 10 else purchase_date
-    
-    # Step 6: 线轴
-    print(f"\n{'='*50}")
-    print(f"Step 4: 创建线轴")
-    print(f"{'='*50}")
-    spool = create_spool(filament_id, price, location, purchase_date, weight, buy_date=date_str, shop=location)
-    
-    # 汇总
-    warn = f"\n⚠️ 颜色 '{final_color}' 未在映射表中找到，HEX 值 (#808080) 为占位值，请到 Spoolman 中手动修正" if color_not_found else ""
-    
-    print(f"\n{'='*50}")
-    print(f"✅ 完成! 耗材记录已添加")
-    print(f"{'='*50}")
-    print(f"""
-📋 记录汇总:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🏭 供应商: {brand} (ID: {vendor_id})
-🧵 耗材: {filament_name} (ID: {filament_id})
-   材料类型: {material_resolved}
-🎨 颜色: {final_color} ({color_hex}){(" (需修正)" if color_not_found else "")}
-📦 线轴ID: {spool['id']}
-📍 位置: {location}
-💰 价格: {price}元
-⚖️ 初始重量: {weight}g
-📅 购买日期: {date_str}
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    {warn}
-    """)
-    
-    return {
-        "vendor_id": vendor_id,
-        "filament_id": filament_id,
-        "spool_id": spool["id"],
-        "filament_exists": filament_exists,
-        "color_not_found": color_not_found
-    }
-
-# ============ CLI 入口 ============
 def main():
     parser = argparse.ArgumentParser(description="添加新耗材/线轴到 Spoolman")
     parser.add_argument("--brand", required=True, help="品牌/供应商名称")
@@ -619,23 +397,25 @@ def main():
     parser.add_argument("--weight", type=float, default=1000, help="线轴初始重量 (默认 1000g)")
     parser.add_argument("--date", help="购买日期 (格式: YYYY-MM-DD，默认今天)")
     
+    parser.add_argument("--shop",help="购买渠道；提供时 location 表示存放位置，否则沿用旧用法作为渠道")
+    parser.add_argument("--key",help="明确确认提交时提供同一操作的幂等键")
     args = parser.parse_args()
-    
-    try:
-        result = add_filament_record(
-            brand=args.brand,
-            name=args.name,
-            material=args.material,
-            color=args.color,
-            price=args.price,
-            location=args.location,
-            weight=args.weight,
-            purchase_date=args.date,
-        )
-        print(f"\n[OUTPUT] {json.dumps(result, ensure_ascii=False)}")
-    except Exception as e:
-        print(f"\n❌ 错误: {e}", file=sys.stderr)
-        sys.exit(1)
+    call("GET","/capabilities")
+    body = dict(vendor=args.brand,name=args.name,material=args.material,
+                price=args.price,initialWeight=args.weight,shop=args.shop or args.location,quantity=1)
+    if args.color:
+        body["colorName"] = args.color
+    if args.shop:
+        body["location"] = args.location
+    if args.date:
+        body["purchaseDate"] = args.date
+    preview = call("POST","/intake/preview",body)
+    print(json.dumps(preview,ensure_ascii=False))
+    if args.key:
+        if preview.get("status") != "ready":
+            raise SystemExit("预检未就绪，未提交")
+        print(json.dumps(call("POST","/intake",body,args.key),ensure_ascii=False))
+
 
 if __name__ == "__main__":
     main()

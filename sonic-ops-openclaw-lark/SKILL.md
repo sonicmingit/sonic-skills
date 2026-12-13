@@ -1,66 +1,10 @@
 ---
 name: sonic-ops-飞书插件运维
-description: 当`npx -y @larksuite/openclaw-lark update`失败（如tgz解压超时）时，手动升级飞书/Lark官方OpenClaw插件（@larksuite/openclaw-lark）。提供安全、可重复的工作流程和内置shell脚本，用于npm-pack插件、备份/移动现有~/.openclaw/extensions/larksuite-openclaw-plugin文件夹、解压下载的.tgz，并验证（可选修补）~/.openclaw/openclaw.json的plugins.allow包含openclaw-lark。
+description: 飞书官方 OpenClaw 插件自动更新失败、tgz 解压超时或指定版本手动升级时使用。
 ---
 
 # sonic-ops-飞书插件运维
 
-Use this skill to perform a **manual** upgrade of the Feishu official plugin when the automated updater fails at extraction (timeout/slow IO).
-
-## What this skill includes
-
-- `scripts/update-openclaw-lark.sh`: one-shot updater (backup → download → extract → install → verify config)
-
-## Location
-
-Installed under:
-
-- `/home/sonic/.openclaw/skills/sonic-ops-openclaw-lark/`
-
-## Prereqs
-
-- OpenClaw already installed (`openclaw -v`)
-- `npm` available
-- Write permission to `~/.openclaw/extensions`
-
-## Recommended workflow (safe)
-
-1) Check OpenClaw version
-
-```bash
-openclaw -v
-```
-
-2) Run the manual updater
-
-```bash
-bash /home/sonic/.openclaw/skills/sonic-ops-openclaw-lark/scripts/update-openclaw-lark.sh
-```
-
-Optional flags:
-
-- Pin a version:
-
-```bash
-bash /home/sonic/.openclaw/skills/sonic-ops-openclaw-lark/scripts/update-openclaw-lark.sh --version 2026.3.17
-```
-
-- Auto-fix `plugins.allow` in `~/.openclaw/openclaw.json` (adds `openclaw-lark` if missing):
-
-```bash
-bash /home/sonic/.openclaw/skills/sonic-ops-openclaw-lark/scripts/update-openclaw-lark.sh --fix-plugins-allow
-```
-
-## What the script does (high level)
-
-- Works in `~/.openclaw/extensions`
-- Creates a timestamped backup by **moving** `larksuite-openclaw-plugin/` into `~/.openclaw/extensions/_backup/`
-- `npm pack @larksuite/openclaw-lark[@version]` to download the `.tgz`
-- Extracts the tgz into a temp dir and installs it as `larksuite-openclaw-plugin/`
-- Prints a clear version summary (before → after) by reading `package.json`
-- Verifies `~/.openclaw/openclaw.json` contains `plugins.allow: ["openclaw-lark", ...]`
-
-## Safety notes
-
-- The script avoids `rm -rf` by default; it uses **move-to-backup** for rollback.
-- If anything fails after the backup move, you can restore by moving the backup folder back to `larksuite-openclaw-plugin/`.
+在目标用户的 Bash 环境确认 npm、tar、node 与 ~/.openclaw 路径。先核对当前版本和目标，已满足时跳过。禁止并发升级。
+运行 `bash scripts/update-openclaw-lark.sh`，指定精确版本加 `--version 版本号`，需保留下载包加 `--keep-tgz`。先下载解包核对包名和版本，再将旧版移到 extensions/_backup 后切换。切换失败且目标为空时尝试恢复。
+默认只检查 plugins.allow，用户明确允许修改才加 `--fix-plugins-allow`。只支持标准 JSON，写前保留备份。配置检查在安装后，失败时先核实实际版本。复核 openclaw plugins list 和 openclaw status，缺命令或状态异常标记未验收。回退时先隔离新版再还原原目录，配置另行比对恢复。报告前后版本、备份位置和加载状态。

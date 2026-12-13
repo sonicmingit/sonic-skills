@@ -21,7 +21,7 @@ from pathlib import Path
 
 
 def load_secrets():
-    p = Path.home() / "openclaw" / "secrets.yaml"
+    p = Path(os.getenv("SONIC_SECRETS_FILE", Path.home() / "openclaw" / "secrets.yaml")).expanduser()
     if not p.exists():
         return {}
     try:
@@ -56,17 +56,14 @@ def try_extract_data_url(s: str):
 
 
 def try_extract_url(s: str):
-    m = re.search(r"https?://\S+", s)
-    if not m:
-        return None
-    # strip common trailing punctuation
-    return m.group(0).rstrip(')];,\"\'')
+    m = re.fullmatch(r"(?:!\[[^\]]*\]\((https://[^\s()]+)\)|(https://[^\s]+))", s.strip())
+    return (m[1] or m[2]) if m else None
 
 
 def try_extract_raw_base64(s: str):
     # Heuristic: a long base64-ish blob
     cand = re.sub(r"\s+", "", s)
-    if len(cand) < 2000:
+    if len(cand) < 40:
         return None
     if not re.fullmatch(r"[A-Za-z0-9+/=]+", cand):
         return None
@@ -83,6 +80,23 @@ def download(url: str) -> bytes:
         return resp.read()
 
 
+def save_image(path, data):
+    import tempfile
+    valid = (data.startswith(b"\x89PNG\r\n\x1a\n") and data.endswith(b"IEND\xaeB`\x82")
+             or data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9")
+             or data.startswith(b"RIFF") and data[8:12] == b"WEBP" and len(data)==int.from_bytes(data[4:8],"little")+8)
+    if len(data)<32 or not valid:
+        raise ValueError("图片格式错误或内容不完整")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as tmp:
+        name = tmp.name
+    try:
+        Path(name).write_bytes(data)
+        os.replace(name,path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prompt", required=True)
@@ -93,9 +107,11 @@ def main():
     ap.add_argument("--api-key", dest="api_key", default="")
     args = ap.parse_args()
 
-    secrets = load_secrets()
-    base_url = args.base_url or get_nested(secrets, ["models", "1821gemini", "base_url"]) or ""
-    api_key = args.api_key or get_nested(secrets, ["models", "1821gemini", "api_key"]) or ""
+    if not args.prompt.strip():
+        raise SystemExit("提示词为空")
+    secrets = {} if (args.api_key or os.getenv("SONIC_GEMINI_API_KEY")) and (args.base_url or os.getenv("SONIC_GEMINI_BASE_URL")) else load_secrets()
+    base_url = args.base_url or os.getenv("SONIC_GEMINI_BASE_URL") or get_nested(secrets, ["models", "1821gemini", "base_url"]) or ""
+    api_key = args.api_key or os.getenv("SONIC_GEMINI_API_KEY") or get_nested(secrets, ["models", "1821gemini", "api_key"]) or ""
 
     if not base_url:
         print("ERROR: base_url not provided and not found at secrets.yaml models.1821gemini.base_url", file=sys.stderr)
@@ -111,7 +127,7 @@ def main():
         print(str(e), file=sys.stderr)
         sys.exit(2)
 
-    client = OpenAI(base_url=base_url, api_key=api_key)
+    client = OpenAI(base_url=base_url, api_key=api_key, timeout=120, max_retries=0)
 
     resp = client.chat.completions.create(
         model=args.model,
@@ -136,28 +152,29 @@ def main():
     if got:
         fmt, data = got
         # if user provided extension mismatched, keep user choice
-        out_path.write_bytes(data)
+        save_image(out_path, data)
         print(str(out_path))
         return
 
     url = try_extract_url(content)
     if url:
         data = download(url)
-        out_path.write_bytes(data)
+        save_image(out_path, data)
         print(str(out_path))
         return
 
     b = try_extract_raw_base64(content)
     if b:
-        out_path.write_bytes(b)
+        save_image(out_path, b)
         print(str(out_path))
         return
 
     print("ERROR: response did not contain a recognizable image payload.", file=sys.stderr)
-    print("--- content (first 800 chars) ---", file=sys.stderr)
-    print(content[:800], file=sys.stderr)
     sys.exit(1)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        raise SystemExit("生成或保存失败，请核对请求状态和输出格式：" + type(exc).__name__) from None

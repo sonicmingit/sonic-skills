@@ -1,42 +1,10 @@
 ---
 name: sonic-use-Gemini图片生成
-description: 通过兼容OpenAI的API生成图片，该API提供Gemini图片模型（如model=gemini-3-pro-image），支持可配置的base_url。当用户想生成图片但更喜欢使用自己的base_url/代理和存储在~/openclaw/secrets.yaml中models.1821gemini下的密钥时使用。
+description: 用户指定 Gemini 图片模型或自有 OpenAI 兼容图片网关时，按提示词和尺寸生成本地图片。
 ---
 
 # sonic-use-Gemini图片生成
 
-Generate images through an **OpenAI-compatible** endpoint (e.g. `http://<host>:8045/v1`) that exposes a Gemini image model like `gemini-3-pro-image`.
-
-## Key / base_url source (local)
-
-This skill expects credentials in **local secrets** (do not paste keys in chat):
-
-- `~/openclaw/secrets.yaml`
-  - `models.1821gemini.base_url`  (example: `http://10.0.1.30:8045/v1`)
-  - `models.1821gemini.api_key`   (example: `sk-...`)
-
-You can override with flags.
-
-## Generate an image
-
-```bash
-uv run --with openai --with pyyaml \
-  /home/sonic/.openclaw/skills/sonic-use-gemini-image/scripts/generate_image.py \
-  --prompt "一群小龙虾在办公室协作工作，温暖灯光，可爱3D风格" \
-  --size 1024x1024 \
-  --out /tmp/openclaw/crayfish.png
-```
-
-## Common options
-
-- `--model gemini-3-pro-image` (default)
-- `--base-url http://10.0.1.30:8045/v1` (default from secrets)
-- `--api-key sk-...` (default from secrets; avoid passing in shell history)
-- `--size 1024x1024` (also supports 1280x720 / 720x1280 / 1216x896 depending on your gateway)
-
-## Notes
-
-- Script is defensive about response formats:
-  - If the server returns a **data URL** or **base64**, it will decode and write `--out`.
-  - If the server returns an **http(s) URL** in the content, it will download.
-  - If the response is pure text without image payload, it will print the content and exit non-zero.
+使用 Python、openai 和 PyYAML。配置 SONIC_GEMINI_BASE_URL、SONIC_GEMINI_API_KEY，或从 SONIC_SECRETS_FILE（默认 ~/openclaw/secrets.yaml）读取 models.1821gemini 下的 base_url 与 api_key。地址需包含实际网关路径。不要把密钥写入命令历史。
+运行 `python scripts/generate_image.py --prompt "画面描述" --size 1024x1024 --out result.png`。默认模型 gemini-3-pro-image，可用 --model、--base-url 覆盖，尺寸以网关支持为准。
+支持 data URL、纯 Base64、独立 HTTPS 链接和 Markdown 图片。只使用可信网关，先校验 PNG、JPEG 或 WebP 文件特征再替换目标。交付前打开核对内容、格式和尺寸，必要时修正扩展名。超时或响应缺图先核实计费和请求状态，不自动重试。

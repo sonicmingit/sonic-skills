@@ -8,7 +8,7 @@
 - 纵向分析：历史发展脉络、关键节点、决策逻辑
 - 横向分析：竞品对比、市场定位、生态位分析
 - 自动保存到本地文件（.md 和 .pdf）
-- 自动同步到 Get笔记知识库
+- 按用户授权同步到 Get笔记知识库
 
 ## 使用方法
 
@@ -47,7 +47,7 @@ export GETNOTE_CLIENT_ID="cli_你的id"
 
 **依赖安装**：
 ```bash
-pip install weasyprint markdown --break-system-packages
+python -m pip install weasyprint markdown
 ```
 
 ## 知识库
@@ -81,10 +81,12 @@ python scripts/save_to_getnote.py "【横纵分析】研究对象" ./研究对�
 ### 生成PDF
 
 ```bash
-python scripts/md_to_pdf.py input.md output.pdf --title "研究对象名称" --author "数字生命卡兹克"
+python scripts/md_to_pdf.py input.md output.pdf --title "研究对象名称"
 ```
 
 ## 方法论来源
 
 - 开源仓库：https://github.com/KKKKhazix/khazix-skills
 - 作者：数字生命卡兹克
+
+在项目虚拟环境中安装依赖。默认未署名。写入后核对 note_id，退出码 3 时只核实归档，不再次创建。

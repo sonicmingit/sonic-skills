@@ -18,7 +18,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 PAGE_ARGS = (("--page", {"type": int, "default": 1}), ("--page-size", {"type": int, "default": 20}))
-FILTER_ARGS = (("--keyword", {}), ("--category-id", {"type": int}))
+FILTER_ARGS = (("--keyword", {}), ("--category-id", {"type": lambda v: positive_id(v)}))
 PURCHASE_TYPES = ("PRIMARY", "ACCESSORY", "SERVICE")
 MAX_MULTIPART_BYTES = 5 * 1024 * 1024
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
@@ -156,8 +156,12 @@ def call(args):
                 file.write(image)
             return {"file": str(args.output), "mimeType": response.headers.get_content_type()}
         envelope = json.load(response)
+    if not isinstance(envelope, dict):
+        raise ValueError("响应结构错误")
     if envelope.get("code") != 200:
         raise ValueError("API 错误 {}：{}".format(envelope.get("code"), envelope.get("msg", "未知错误")))
+    if args.command == "mtphotos-thumbnail":
+        raise ValueError("未返回缩略图")
     return envelope.get("data")
 
 

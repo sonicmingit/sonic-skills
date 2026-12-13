@@ -5,6 +5,8 @@ description: 通过 Dot API 控制 Quote/0 墨水屏设备，支持推送文本�
 
 # sonic-use-墨水屏控制
 
+支持 SONIC_SECRETS_FILE 覆盖配置路径。推送目标必须唯一，多设备用 --device 指定。所有图片含 PNG 都需 Pillow。区分接口接收与屏幕实际刷新，状态查询部分失败时保留成功结果。
+
 通过 Dot. API 远程控制墨水屏设备（Quote/0），支持文本推送、图片推送（自动 Base64 转换）和状态查询。
 
 > Skill 目录：`~/.openclaw/skills/sonic-use-dot/`

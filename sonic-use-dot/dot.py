@@ -4,7 +4,9 @@ import sys, json, base64, argparse, urllib.request, urllib.error, time
 from pathlib import Path
 import yaml
 
-CONFIG_PATH = Path.home() / "openclaw" / "secrets.yaml"
+import os
+from functools import lru_cache
+CONFIG_PATH = Path(os.getenv("SONIC_SECRETS_FILE", Path.home() / "openclaw" / "secrets.yaml")).expanduser()
 BASE_URL = "https://dot.mindreset.tech"
 
 # 🦞 龙虾图标 Base64（40×40 PNG，自动注入纯文本推送）
@@ -13,9 +15,10 @@ LOBSTER_ICON_B64 = "iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAQAElEQVR4Aeyd
 # 图片默认参数（实测最优）
 DEFAULT_IMAGE_DITHER = "NONE"
 DEFAULT_IMAGE_BORDER = 0
+@lru_cache(maxsize=1)
 def load_dot_config():
     try:
-        with open(CONFIG_PATH) as f:
+        with open(CONFIG_PATH,encoding="utf-8-sig") as f:
             cfg = yaml.safe_load(f)
         dot = cfg.get("dot") or cfg.get("devices", {}).get("dot", {})
         return dot
@@ -27,19 +30,13 @@ def resolve_device(name_or_id):
     api_key = dot.get("api_key")
     if not api_key:
         return None, None, None
-    devices = dot.get("devices", [])
-    if not name_or_id:
-        if devices:
-            dev = devices[0]
-            return dev.get("device_id"), dev.get("name"), api_key
-        dev_id = dot.get("device_id")
-        return dev_id, None, api_key
-    for dev in devices:
-        did = dev.get("device_id", "")
-        dname = dev.get("name", "")
-        if dname == name_or_id or did == name_or_id:
-            return did, dname, api_key
-    return None, None, api_key
+    devices = dot.get("devices") or ([dot] if dot.get("device_id") else [])
+    matches = [d for d in devices if not name_or_id or name_or_id in (d.get("name"),d.get("device_id"))]
+    if len(matches) != 1:
+        raise SystemExit("设备不存在或不唯一，请指定唯一设备 ID")
+    dev = matches[0]
+    return dev.get("device_id"), dev.get("name"), api_key
+
 
 def api_request(method, path, body=None):
     dot = load_dot_config()
@@ -51,16 +48,14 @@ def api_request(method, path, body=None):
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             return json.loads(resp.read()), resp.status
-    except urllib.error.HTTPError as e:
-        body_str = e.read().decode()
-        try:
-            return json.loads(body_str), e.code
-        except:
-            return {"error": body_str}, e.code
-    except Exception as e:
-        return {"error": str(e)}, 500
+    except urllib.error.HTTPError as exc:
+        return {"error": "请求失败，请核对设备和权限"}, exc.code
+    except (OSError, ValueError):
+        return {"error": "未确认结果，重试前先查设备状态"}, 500
 
 def cmd_text(args):
+    if not any((x or "").strip() for x in (args.title,args.message,args.signature,args.icon)):
+        raise SystemExit("内容为空")
     device_id, device_name, api_key = resolve_device(args.device)
     if not api_key:
         print("错误：未配置 dot.api_key，请检查 secrets.yaml", file=sys.stderr)
@@ -121,15 +116,10 @@ def cmd_image(args):
         print(f"错误：图片文件不存在: {img_path}", file=sys.stderr)
         sys.exit(1)
 
-    if img_path.suffix.lower() == ".png":
-        with open(img_path, "rb") as f:
-            image_b64 = base64.b64encode(f.read()).decode()
-    else:
-        try:
-            image_b64 = resize_to_png(img_path)
-        except ImportError:
-            print("错误：需要 Pillow：pip install Pillow", file=sys.stderr)
-            sys.exit(1)
+    try:
+        image_b64 = resize_to_png(img_path)
+    except (OSError, ImportError) as exc:
+        raise SystemExit("需要 Pillow 和可解码图片") from exc
 
     body = {"image": image_b64, "refreshNow": not args.no_refresh}
     if args.photo:
@@ -165,10 +155,11 @@ def cmd_status(args):
         print("错误：未配置 dot.api_key，请检查 secrets.yaml", file=sys.stderr)
         sys.exit(1)
 
+    failed = []
     def print_one(dev_id, dev_name):
         path = f"/api/authV2/open/device/{dev_id}/status"
         result, code = api_request("GET", path)
-        if code == 200:
+        if code == 200 and isinstance(result,dict) and isinstance(result.get("status"),dict):
             s = result.get("status", {})
             name = dev_name or dev_id
             print(f"【{name}】")
@@ -182,6 +173,7 @@ def cmd_status(args):
             print(f"  下次渲染（电池）：{n.get('battery') or '无'}")
             print(f"  下次渲染（电源）：{n.get('power') or '无'}")
         else:
+            failed.append(dev_id)
             print(f"【{dev_name or dev_id}】查询失败：code={code}")
 
     if args.device:
@@ -204,6 +196,9 @@ def cmd_status(args):
             dname = dev.get("name")
             print_one(did, dname)
 
+    if failed:
+        sys.exit(1)
+
 def cmd_list(args):
     dot = load_dot_config()
     api_key = dot.get("api_key")
@@ -211,20 +206,9 @@ def cmd_list(args):
         print("错误：未配置 dot.api_key，请检查 secrets.yaml", file=sys.stderr)
         sys.exit(1)
     task_type = args.task_type or "loop"
-    if args.device:
-        device_id, device_name, _ = resolve_device(args.device)
-        if not device_id:
-            print(f"错误：未找到设备 '{args.device}'", file=sys.stderr)
-            sys.exit(1)
-    else:
-        devices = dot.get("devices", [])
-        if devices:
-            device_id = devices[0].get("device_id")
-        else:
-            device_id = dot.get("device_id")
-        if not device_id:
-            print("错误：未找到设备", file=sys.stderr)
-            sys.exit(1)
+    device_id, _, _ = resolve_device(args.device)
+    if not device_id:
+        raise SystemExit("设备配置缺少 ID")
     path = f"/api/authV2/open/device/{device_id}/{task_type}/list"
     result, code = api_request("GET", path)
     if code == 200:
@@ -243,7 +227,7 @@ def main():
     sub = parser.add_subparsers(dest="cmd")
 
     p_text = sub.add_parser("text", help="发送文本到设备")
-    p_text.add_argument("-d", "--device", dest="device", help="设备名称或ID（不填默认第一个）")
+    p_text.add_argument("-d", "--device", dest="device", help="设备名称或ID（多设备须指定）")
     p_text.add_argument("-t", "--title", help="标题")
     p_text.add_argument("-m", "--message", help="正文内容（支持 \\n 换行）")
     p_text.add_argument("-s", "--signature", help="署名（不填则自动 yy-mm-dd hh:mm）")
@@ -253,7 +237,7 @@ def main():
     p_text.add_argument("--task-key", dest="task_key", help="指定 taskKey")
 
     p_img = sub.add_parser("image", help="发送图片到设备")
-    p_img.add_argument("-d", "--device", dest="device", help="设备名称或ID（不填默认第一个）")
+    p_img.add_argument("-d", "--device", dest="device", help="设备名称或ID（多设备须指定）")
     p_img.add_argument("image_path", help="图片文件路径")
     p_img.add_argument("-l", "--link", help="NFC 跳转链接")
     p_img.add_argument("--border", choices=["white", "black"], help="边框颜色（白/黑）")
@@ -268,7 +252,7 @@ def main():
 
     p_list = sub.add_parser("list", help="查询设备内容列表")
     p_list.add_argument("task_type", nargs="?", choices=["loop","fixed"], default="loop", help="内容类型（默认 loop）")
-    p_list.add_argument("device", nargs="?", help="设备名称或ID（不填默认第一个）")
+    p_list.add_argument("device", nargs="?", help="设备名称或ID（多设备须指定）")
 
     args = parser.parse_args()
     if args.cmd == "text":

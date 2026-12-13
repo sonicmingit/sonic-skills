@@ -17,14 +17,16 @@ if (!$PlatformJar) { $PlatformJar = Join-Path $workspacePath 'tesla-watch/probe/
 $checks = [Collections.Generic.List[object]]::new()
 function Add-PathCheck([string]$Category, [string]$Name, [string]$Path, [bool]$Required = $true) {
     $present = $false
-    if ($Path) { $present = Test-Path -LiteralPath $Path -PathType Leaf }
+    if ($Category -eq "workspace") { $present = Test-Path -LiteralPath $Path -PathType Container }
+    elseif ($Path) { $present = Test-Path -LiteralPath $Path -PathType Leaf }
     $checks.Add([pscustomobject]@{
         category = $Category; name = $Name; path = $Path
         present = [bool]$present; required = $Required
     })
 }
+Add-PathCheck workspace root $workspacePath
 foreach ($name in @('AGENTS.md', 'Agent.md', 'WATCH5_DEVELOPMENT.md', 'WATCH5_AGENT_QUICKSTART.md', 'WATCH5_ENGINEERING_GUIDE.md', 'docs/watch5/PROJECT_TEMPLATE.md')) {
-    Add-PathCheck 'knowledge' $name (Join-Path $workspacePath $name)
+    Add-PathCheck 'knowledge' $name (Join-Path $workspacePath $name) $false
 }
 
 if ($Profile -ne 'docs') {
@@ -51,7 +53,7 @@ $referenceFiles = switch ($Profile) {
     'port' { @('watch/analysis/ninebot-rea/build-compat.ps1', 'watch/analysis/ninebot-rea/COMPATIBILITY_RESULT.md', 'watch/analysis/ninebot-phone/bridge-probe/SESSION_2026-11-05.md') }
     'docs' { @('README.md') }
 }
-foreach ($file in $referenceFiles) { Add-PathCheck 'reference' $file (Join-Path $workspacePath $file) }
+foreach ($file in $referenceFiles) { Add-PathCheck 'reference' $file (Join-Path $workspacePath $file) ($Profile -eq 'docs') }
 $missingRequired = @($checks | Where-Object { $_.required -and !$_.present })
 $missingOptional = @($checks | Where-Object { !$_.required -and !$_.present })
 [ordered]@{

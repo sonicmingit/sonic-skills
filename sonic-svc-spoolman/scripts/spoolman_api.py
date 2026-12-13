@@ -59,6 +59,8 @@ def request(method, path, payload=None, key=None, content_type="application/json
     # 对查询中的中文和特殊字符重新编码，避免原始非ASCII参数被HTTP客户端拒绝。
     query = urllib.parse.urlencode(urllib.parse.parse_qsl(route.query, keep_blank_values=True))
     path = route.path + ("?" + query if query else "")
+    if route.path in ("/intake", "/intake/preview") and method != "POST":
+        raise ValueError("入库和预检仅支持 POST")
     if method != "GET" and route.path != "/intake/preview" and not key:
         raise ValueError("写操作必须提供 --key；网络重试必须沿用原键")
     if key and not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", key):
@@ -82,6 +84,8 @@ def request(method, path, payload=None, key=None, content_type="application/json
             result = {"success": False, "message": "服务端未返回 JSON，请检查地址与网关", "httpStatus": response.code}
         if not isinstance(result, dict):
             result = {"success": False, "message": "服务端 JSON 响应结构错误", "httpStatus": response.code}
+        if not 200 <= response.code < 300:
+            result = {"success": False, "httpStatus": response.code, "message": "请核对权限、请求和实际写入状态"}
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if 200 <= response.code < 300 and result.get("success") is True else 1
 
@@ -128,7 +132,7 @@ def main():
             body = json.loads(Path(args.body_file).read_text(encoding="utf-8-sig"))
             if not isinstance(body, dict):
                 raise ValueError("请求体必须为 JSON 对象")
-            payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
         if args.method != "GET" and payload is None:
             raise ValueError("POST/PATCH 必须提供 --body-file")
         if args.method == "GET" and payload is not None:

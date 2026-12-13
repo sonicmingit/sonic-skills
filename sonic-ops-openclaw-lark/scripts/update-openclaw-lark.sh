@@ -31,7 +31,8 @@ USAGE
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --version)
-      VERSION="${2:-}"; shift 2 ;;
+      [[ $# -ge 2 && $2 =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || { usage; exit 2; }
+      VERSION="$2"; shift 2 ;;
     --fix-plugins-allow)
       FIX_ALLOW=1; shift ;;
     --keep-tgz)
@@ -58,7 +59,7 @@ on_err() {
   echo "ERROR: update failed." >&2
   if [[ -n "${LAST_BACKUP:-}" && -d "$LAST_BACKUP" ]]; then
     echo "Rollback (restore previous plugin):" >&2
-    echo "  mv '$LAST_BACKUP' '$TARGET_DIR'" >&2
+    echo "先隔离新目录，再从 $LAST_BACKUP 恢复到 $TARGET_DIR" >&2
   else
     echo "No backup folder recorded (nothing to rollback)." >&2
   fi
@@ -99,18 +100,8 @@ else
   echo "- current openclaw-lark plugin version: (unknown / not installed)"
 fi
 
-echo "[2/6] Backup existing plugin (if any)"
-if [[ -d "$TARGET_DIR" ]]; then
-  TS="$(date +%Y%m%d-%H%M%S)"
-  BK="$BACKUP_ROOT/larksuite-openclaw-plugin.$TS"
-  echo "- moving $TARGET_DIR -> $BK"
-  mv "$TARGET_DIR" "$BK"
-  LAST_BACKUP="$BK"
-else
-  echo "- no existing $TARGET_DIR (skip backup move)"
-fi
-
-echo "[3/6] Download via npm pack"
+[[ ! -L "$TARGET_DIR" && ( ! -e "$TARGET_DIR" || -d "$TARGET_DIR" ) ]] || exit 2
+echo "[2/6] Download via npm pack"
 SPEC="@larksuite/openclaw-lark"
 if [[ -n "$VERSION" ]]; then
   SPEC="@larksuite/openclaw-lark@$VERSION"
@@ -126,8 +117,8 @@ fi
 
 echo "- downloaded: $EXT_DIR/$TGZ"
 
-echo "[4/6] Extract to temp dir"
-TMPDIR="$(mktemp -d)"
+echo "[3/6] Extract to temp dir"
+TMPDIR="$(mktemp -d "$HOME/.openclaw/.lark.XXXXXXXX")"
 cleanup() {
   rm -rf "$TMPDIR" || true
 }
@@ -142,10 +133,29 @@ if [[ ! -d "$TMPDIR/package" ]]; then
   exit 1
 fi
 
+node - "$TMPDIR/package/package.json" "$VERSION" <<'NODE'
+const p = JSON.parse(require("fs").readFileSync(process.argv[2],"utf8"));
+if (p.name !== "@larksuite/openclaw-lark" || !p.version ||
+    (process.argv[3] && p.version !== process.argv[3])) process.exit(2);
+NODE
+echo "[4/6] Backup existing plugin (if any)"
+if [[ -d "$TARGET_DIR" ]]; then
+  TS="$(date +%Y%m%d-%H%M%S)"
+  BK="$BACKUP_ROOT/larksuite-openclaw-plugin.$TS.$$"
+  echo "- moving $TARGET_DIR -> $BK"
+  mv "$TARGET_DIR" "$BK"
+  LAST_BACKUP="$BK"
+else
+  echo "- no existing $TARGET_DIR (skip backup move)"
+fi
+
 echo "[5/6] Install extracted package as extension"
 # The plugin root should be the extracted package directory.
 # Preserve the canonical folder name expected by OpenClaw: larksuite-openclaw-plugin
-mv "$TMPDIR/package" "$TARGET_DIR"
+if ! mv "$TMPDIR/package" "$TARGET_DIR"; then
+  if [[ -n "$LAST_BACKUP" && ! -e "$TARGET_DIR" ]]; then mv "$LAST_BACKUP" "$TARGET_DIR"; fi
+  exit 1
+fi
 
 # capture new installed version
 AFTER_VERSION="$(get_pkg_version "$TARGET_DIR")"
@@ -179,6 +189,7 @@ fi
 echo "[6/6] Verify/patch openclaw.json plugins.allow"
 if [[ ! -f "$OPENCLAW_JSON" ]]; then
   echo "WARN: $OPENCLAW_JSON not found; cannot verify plugins.allow" >&2
+  if [[ $FIX_ALLOW == 1 ]]; then exit 1; fi
   exit 0
 fi
 
@@ -192,11 +203,14 @@ const fix = process.env.FIX_ALLOW === '1';
 const raw = fs.readFileSync(openclawJson, 'utf8');
 let obj;
 try { obj = JSON.parse(raw); } catch (e) {
-  console.error('ERROR: openclaw.json is not valid JSON:', e.message);
+  console.error('ERROR: openclaw.json is not valid JSON.');
   process.exit(1);
 }
 
-obj.plugins ??= {};
+if (!obj || typeof obj !== 'object' || Array.isArray(obj)) process.exit(2);
+if (obj.plugins === undefined) obj.plugins = {};
+if (!obj.plugins || typeof obj.plugins !== 'object' || Array.isArray(obj.plugins)) process.exit(2);
+if (obj.plugins.allow !== undefined && !Array.isArray(obj.plugins.allow)) process.exit(2);
 
 // allow could be missing entirely; tolerate that.
 const allow = obj.plugins.allow;
@@ -219,6 +233,11 @@ obj.plugins.allow = Array.isArray(allow) ? allow.slice() : [];
 if (!obj.plugins.allow.includes('openclaw-lark')) obj.plugins.allow.unshift('openclaw-lark');
 
 // Write pretty JSON while keeping it stable
-fs.writeFileSync(openclawJson, JSON.stringify(obj, null, 2) + '\n');
+const backup = openclawJson + '.bak-' + Date.now();
+if (fs.lstatSync(openclawJson).isSymbolicLink()) process.exit(2);
+fs.writeFileSync(backup, raw, {flag:'wx',mode:0o600});
+fs.writeFileSync(backup+'.tmp', JSON.stringify(obj,null,2)+'\n',{flag:'wx',mode:0o600});
+if (fs.readFileSync(openclawJson,'utf8') !== raw) process.exit(2);
+fs.renameSync(backup+'.tmp',openclawJson);
 console.log('FIXED: added openclaw-lark to plugins.allow');
 NODE

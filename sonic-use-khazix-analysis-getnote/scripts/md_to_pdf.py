@@ -11,6 +11,8 @@ import os
 import re
 import argparse
 import markdown
+from html import escape
+from pathlib import Path
 
 # ── CSS 样式 ──
 CSS_TEMPLATE = """
@@ -202,12 +204,12 @@ a {
 
 
 def md_to_html(md_text, title="横纵分析报告", subtitle="横纵分析法深度研究报告",
-               meta_line="", author="数字生命卡兹克"):
+               meta_line="", author="未署名"):
     """将 Markdown 转为带封面的 HTML"""
 
     # 用 markdown 库转换正文
     html_body = markdown.markdown(
-        md_text,
+        md_text.replace("<","&lt;"),
         extensions=['tables', 'fenced_code', 'nl2br'],
         output_format='html5'
     )
@@ -217,10 +219,11 @@ def md_to_html(md_text, title="横纵分析报告", subtitle="横纵分析法深
     if first_h1_match:
         extracted_title = first_h1_match.group(1)
         if not title or title == "横纵分析报告":
-            title = extracted_title
+            title = re.sub("<[^>]*>", "", extracted_title)
         html_body = html_body.replace(first_h1_match.group(0), '', 1)
 
     # 替换 CSS 中的页眉占位符
+    title, subtitle, meta_line, author = map(escape,(title,subtitle,meta_line,author))
     css = CSS_TEMPLATE.replace("HEADER_TEXT", f"{title}  |  横纵分析法深度研究报告")
 
     # 构建封面
@@ -254,7 +257,7 @@ def main():
     parser.add_argument("input", help="输入的 Markdown 文件路径")
     parser.add_argument("output", help="输出的 PDF 文件路径")
     parser.add_argument("--title", default=None, help="报告标题")
-    parser.add_argument("--author", default="数字生命卡兹克", help="作者名")
+    parser.add_argument("--author", default="未署名", help="作者名")
     args = parser.parse_args()
 
     with open(args.input, "r", encoding="utf-8") as f:
@@ -271,14 +274,23 @@ def main():
     html = md_to_html(md_text, title=args.title or "横纵分析报告", meta_line=meta_line, author=args.author)
 
     # 保存中间 HTML（便于调试）
-    html_path = args.output.replace('.pdf', '.html')
+    output = Path(args.output)
+    html_path = output.with_suffix(".html")
+    if output.suffix.lower() != ".pdf" or Path(args.input).resolve() in (output.resolve(),html_path.resolve()):
+        raise SystemExit("输出须为独立 PDF，且 HTML 中间文件不得覆盖源文件")
+    output.parent.mkdir(parents=True,exist_ok=True)
     with open(html_path, 'w', encoding='utf-8') as f:
         f.write(html)
     print(f"[OK] HTML 已生成: {html_path}")
 
     # 转 PDF
     from weasyprint import HTML
-    HTML(string=html).write_pdf(args.output)
+    def offline(url,*args,**kwargs):
+        raise ValueError("禁止载入外部资源")
+    pdf = HTML(string=html,url_fetcher=offline).write_pdf()
+    if not pdf.startswith(b"%PDF-"):
+        raise SystemExit("渲染失败")
+    output.write_bytes(pdf)
     size_kb = os.path.getsize(args.output) / 1024
     print(f"[OK] PDF 已生成: {args.output} ({size_kb:.1f} KB)")
 

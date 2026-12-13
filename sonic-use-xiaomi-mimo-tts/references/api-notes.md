@@ -46,3 +46,5 @@ Source: Xiaomi MiMo Open Platform docs (content extracted from platform bundle o
   }
 }
 ```
+
+用 --text 保留用户原稿，括号中的年份、金额等不能当作情绪标签删除。编码失败时报告源音频路径，不把原格式当 AMR 发送。

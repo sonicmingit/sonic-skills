@@ -52,9 +52,9 @@ def make_request(url, data, api_key, client_id):
         headers=headers
     )
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=45) as response:
             return json.loads(response.read().decode('utf-8'))
-    except urllib.error.URLError as e:
+    except (OSError, ValueError, urllib.error.URLError) as e:
         return {'success': False, 'error': str(e)}
 
 
@@ -74,12 +74,17 @@ def save_note(title, content, api_key, client_id):
         client_id
     )
 
-    if result.get('success'):
-        note_id = str(result['data']['note_id'])
+    if isinstance(result,dict) and result.get('success') is True:
+        data = result.get("data")
+        value = data.get("note_id") if isinstance(data,dict) else None
+        if type(value) not in (int,str) or not str(value).strip():
+            print("保存状态待核对，缺少笔记 ID，请先查询")
+            return None
+        note_id = str(value)
         print('Note saved successfully, ID:', note_id)
         return note_id
     else:
-        print('Save failed:', result)
+        print('保存未确认，请先查询，勿直接重建')
         return None
 
 
@@ -92,11 +97,11 @@ def add_to_knowledge_base(note_id, knowledge_id, api_key, client_id):
         client_id
     )
 
-    if result.get('success'):
+    if isinstance(result,dict) and result.get('success') is True:
         print('Added to knowledge base successfully')
         return True
     else:
-        print('Failed to add to knowledge base:', result)
+        print('知识库归档未确认，请核对已有笔记', note_id)
         return False
 
 
@@ -120,6 +125,8 @@ def main():
         print('Error: File encoding is not UTF-8')
         sys.exit(1)
 
+    if not content.strip() or not title.strip() or not knowledge_id.strip():
+        sys.exit(2)
     print('Content length:', len(content), 'characters')
 
     # Get API credentials
@@ -131,7 +138,8 @@ def main():
         sys.exit(1)
 
     # Add to knowledge base
-    add_to_knowledge_base(note_id, knowledge_id, api_key, client_id)
+    if not add_to_knowledge_base(note_id, knowledge_id, api_key, client_id):
+        sys.exit(3)
 
     print('Done!')
     return note_id

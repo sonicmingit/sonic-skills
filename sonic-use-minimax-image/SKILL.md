@@ -10,15 +10,15 @@ description: 通过 MiniMax 开放平台 Image Generation API（/image_generatio
 ## 约定（方案 B）
 
 - `~/openclaw/secrets.yaml`
-  - `models.minimax.base_url`: **必须包含** `/v1`，例如：`https://api.minimaxi.com/v1`
+  - `models.minimax.base_url`: 建议包含 `/v1`，例如：`https://api.minimaxi.com/v1`
   - `models.minimax.api_key`: `Bearer` token
 
-因此脚本内固定拼接：`{base_url}/image_generation`（不会再加 `/v1`）。
+脚本在缺少 /v1 时补齐后请求 image_generation。支持 SONIC_MINIMAX_BASE_URL、SONIC_MINIMAX_API_KEY 和 SONIC_SECRETS_FILE。仅在服务成功且通过 PNG、JPEG、WebP 文件特征检查后替换目标，交付前核对实际格式、尺寸与内容。超时先查状态避免重复计费。
 
 ## 文生图（最常用）
 
 ```bash
-python3 /home/sonic/.openclaw/skills/sonic-use-minimax-image/scripts/generate.py \
+python3 scripts/generate.py \
   --prompt "一只红色小龙虾的极简扁平图标，白底" \
   --aspect-ratio 1:1 \
   --out /tmp/openclaw/minimax.png
@@ -27,7 +27,7 @@ python3 /home/sonic/.openclaw/skills/sonic-use-minimax-image/scripts/generate.py
 ## 图生图（参考图/角色一致性）
 
 ```bash
-python3 /home/sonic/.openclaw/skills/sonic-use-minimax-image/scripts/generate.py \
+python3 scripts/generate.py \
   --prompt "女孩在图书馆的窗户前，看向远方" \
   --aspect-ratio 16:9 \
   --ref-image-url "https://example.com/character.jpg" \
