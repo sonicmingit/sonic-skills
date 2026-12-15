@@ -5,7 +5,7 @@ description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，�
 
 # sonic-dev-小米手表开发
 
-预检按资料根和所选配置判断。历史文档与样例缺失只提示，docs 要求 README，构建仍要求工具。操作旧样例前另核对其入口。仅在宿主允许且分工有收益时委派，否则按相同设计和验收条件本机执行。
+首次使用按下文配置环境。文档预检不要求构建工具。操作旧样例前另核对其入口。仅在宿主允许且分工有收益时委派，否则按相同设计和验收条件本机执行。
 
 把新需求推进到可构建、可安装、验证边界明确的 APK；优先复用本机证据，减少重新搜参数、找工具和试错。适用基线来自 2026-11-04/05 的国行 eSIM 实机，不把历史事实当作当前设备在线状态。
 
@@ -25,22 +25,22 @@ description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，�
 - 交付到 `00-artifacts/<项目标识>/`，按 `01-docs/templates/APK_RELEASE.md` 配同名说明。核对版本、证书、对齐和源包与副本 SHA-256 后，仅替换同变体旧交付对。更新根索引，执行 `python 02-tools/check-workspace.py`。设备证据与待测项分开记录。
 - 工作区外的独立应用沿用其项目流程。用户指定独立目录时在指定目录开发。
 
-### 独立应用与历史资料
+### 首次配置和日常预检
 
-历史资料根默认 `E:/Code/Sonic/watch5`，已迁移时使用实际路径。编号工作区优先使用本地项目和设备资料，历史入口供补充参考。
-
-1. 服从目标目录的 `AGENTS.md`；独立应用先读自己的 README 和最新交接记录。需要参考旧工程时，从历史资料根的 `Agent.md` 当前摘要和 `WATCH5_DEVELOPMENT.md` 入手。历史日志仅在追溯相关问题时展开。
-2. 根据下表读取 `WATCH5_ENGINEERING_GUIDE.md` 的相关章节，不每轮加载所有项目历史。`WATCH5_AGENT_QUICKSTART.md` 是人工交接入口，已读本技能且了解流程时按需查阅；目录规则要求必读时遵守目录规则。
-3. 独立应用首次开发、迁移机器或工具报错且能访问历史资料时，可用 `scripts/preflight.ps1` 检查该资料根。脚本仍按旧目录取路径。编号工作区从目标项目的构建入口检查本机工具，普通文档或布局小改按需检查。
+所有工具路径相对于当前工作区，技能文件相对于实际加载的 SKILL.md。用 PowerShell 7.2+，将 `$skillRoot` 设为本技能目录，在目标工作区内执行。先读当前环境，不重复询问已配置的项目。脚本优先识别当前目录祖先中的工作区，再回退到 WATCH_WORKSPACE_ROOT。显式指定 -Workspace 时优先使用它。
 
 ```powershell
-# $skillRoot 替换为实际加载的 SKILL.md 所在目录。
-pwsh -NoProfile -File "$skillRoot/scripts/preflight.ps1" -Workspace 'E:/Code/Sonic/watch5' -Profile ui
-# Profile 可选 ui / ble / port / docs，分别对应界面、蓝牙、移植、文档。
-# 脚本仅检查本地文件，不调用 ADB、安装或联网。
+& "$skillRoot/scripts/preflight.ps1" -Profile docs
+& "$skillRoot/scripts/preflight.ps1" -Profile ui
+# 首次使用或换机，核对目标工作树和工具后保存当前用户的非敏感路径
+& "$skillRoot/scripts/preflight.ps1" -Configure -Workspace . -Profile ui
 ```
 
-结果只说明路径存在，不证明工具可执行、设备连接或 APK 能运行。缺少指定工具时先检查路径/脚本参数，只补缺项。缺少资料根时说明来源不可达，先利用下面的已知基线推进可做的工作；不能宣称已读取历史证据或执行构建。
+- 缺项时只补对应参数。工作区用 -Workspace，JDK 用 -Jdk，SDK 用 -AndroidSdk，分开安装时用 -BuildTools 和 -PlatformJar，设备工具用 -AdbPath，签名备份根用 -SigningRoot。相对路径从命令运行目录解析。
+- 对应变量为 WATCH_WORKSPACE_ROOT、WATCH_JDK、WATCH_ANDROID_SDK、WATCH_BUILD_TOOLS、WATCH_PLATFORM_JAR、WATCH_ADB 和 WATCH_SIGNING_ROOT。优先使用显式参数和 WATCH_*，再查 JAVA_HOME、ANDROID_SDK_ROOT、ANDROID_HOME、PATH 及本机签名配置。切换 SDK 时同步确认工具版本。只有 -Configure 会写入当前进程和 Windows 用户环境，其他已启动的进程需要重新打开。密码、令牌和设备序列号不持久化。
+- ui、ble、port 检查构建工具，docs 只检查文档入口。路径存在不代表已构建、可签名或设备在线。未找到当前框架时按目标仓库规则处理，可显式传 -Workspace . 检查独立工程。旧资料仅按需通过 WATCH_HISTORY_ROOT 定位。
+- 当前设备知识库见工作区 `01-docs/xiaomi-watch5/README.md`。新建项目先运行 `python 02-tools/new-watch-app.py mi-watch-demo --mode main --package cn.example.watchdemo --title 示例 --dry-run`，用实际参数替换示例，确认未占用后去掉 --dry-run。main 随主仓库，independent 初始化独立仓库，已有外部项目按 04-links 登记。模板构建只产出未签名包，首次签名遵守 [签名与交付](references/delivery.md)。
+- 外部项目发布前核对 WATCH_WORKSPACE_ROOT 指向预期工作树。已接入的同步脚本调用工作区 `02-tools/sync-external.py`，先预演再核对版本、来源和交付索引。没有脚本时按 `04-links/SYNC.md` 操作。
 
 ## 先设计，再选模型委派开发
 
@@ -71,7 +71,7 @@ pwsh -NoProfile -File "$skillRoot/scripts/preflight.ps1" -Workspace 'E:/Code/Son
 - 已验证 Java + Activity/View/Canvas 与 SDK 命令行构建。Kotlin/Compose/Gradle 可按用户需求采用，但需单独验收；不默认 GMS、Wear Data Layer、OMS 或 Vela 可用。
 - 固定图片优先 `res/drawable-nodpi` + `R.drawable`，aapt2 先生成 R 再编译。`assets/` 合法；检查最终 APK 资源和已安装版本，避免反复换图片格式掩盖文件打开错误。WebView 初始化通用报错不证明 provider 缺失。
 - Canvas 的480设计坐标需统一缩放及触摸逆变换。圆屏中部放宽、上下收窄；字号、返回、翻页触控范围、键盘和大字号分别检查。Canvas 不会自动补齐字体缩放和 TalkBack 语义。
-- 已有构建工具在 `tesla-watch/probe/.tools/`；JDK 默认 `D:/Scoop/apps/OracleJDK17/current`，均可重定位。保留现有包名/签名/钥匙数据；新应用独立包名。复制前检查个人默认配置，不复制 `.private/`、已生成个人 APK 或账号数据。
+- 构建工具和 JDK 按预检结果与目标项目版本要求选择。保留现有包名/签名/钥匙数据；新应用独立包名。复制前检查个人默认配置，不复制 `.private/`、已生成个人 APK 或账号数据。
 - ADB 每条设备命令明确 `-s` 目标；不随意重启共享服务或清数据。真实设备地址每次确认，不能复用历史 IP。启动后查看当前版本截图，黑屏、表盘、logo和别的应用都不能作为验收。
 - BLE 权限、扫描、连接、发现、订阅、认证、发送、结果分阶段，均有取消和超时；拒绝旧回调。写入/队列成功不等于外设执行成功，未认证回复不等于配对完成。
 - 无设备时完成代码、协议测试、构建和资源检查，列出待实测项。安装、启动、通信、账号授权、真实业务分别给证据。个人 VIN/密钥/令牌不进入通用文档，截图保护不为验收而关闭。

@@ -1,19 +1,69 @@
 [CmdletBinding()]
 param(
-    [string]$Workspace = 'E:/Code/Sonic/watch5',
+    [string]$Workspace,
     [ValidateSet('ui', 'ble', 'port', 'docs')]
     [string]$Profile = 'ui',
-    [string]$Jdk = 'D:/Scoop/apps/OracleJDK17/current',
-    [string]$BuildTools,
-    [string]$PlatformJar,
-    [string]$AdbPath
+    [string]$Jdk = $env:WATCH_JDK,
+    [string]$BuildTools = $env:WATCH_BUILD_TOOLS,
+    [string]$PlatformJar = $env:WATCH_PLATFORM_JAR,
+    [string]$AdbPath = $env:WATCH_ADB,
+    [string]$AndroidSdk = $env:WATCH_ANDROID_SDK,
+    [string]$SigningRoot = $env:WATCH_SIGNING_ROOT,
+    [switch]$Configure
 )
 
-# 仅检查路径存在：不联网、不启动子进程或 ADB、不写文件、不读取凭据。
+# 预检只读。显式配置时仅保存非敏感路径，不保存口令或设备地址。
 $ErrorActionPreference = 'Stop'
-$workspacePath = [IO.Path]::GetFullPath($Workspace)
-if (!$BuildTools) { $BuildTools = Join-Path $workspacePath 'tesla-watch/probe/.tools/build-tools/android-15' }
-if (!$PlatformJar) { $PlatformJar = Join-Path $workspacePath 'tesla-watch/probe/.tools/platform/android-35/android.jar' }
+function Find-WatchRoot([string]$Start) {
+    $item = Get-Item -LiteralPath $Start -ErrorAction SilentlyContinue
+    while ($item) {
+        if (Test-Path -LiteralPath (Join-Path $item.FullName '02-tools/check-workspace.py')) { return $item.FullName }
+        $item = $item.Parent
+    }
+}
+function Get-WatchPath([string]$Value) {
+    if ($Value) { return [IO.Path]::GetFullPath($Value, $PWD.Path) }
+}
+if (!$Workspace) { $Workspace = Find-WatchRoot $PWD.Path }
+if (!$Workspace) { $Workspace = $env:WATCH_WORKSPACE_ROOT }
+if (!$Workspace) { $Workspace = $PWD.Path }
+$workspacePath = Get-WatchPath $Workspace
+$framework = Test-Path -LiteralPath (Join-Path $workspacePath '02-tools/check-workspace.py')
+if (!$Jdk) { $Jdk = $env:JAVA_HOME }
+if (!$Jdk) {
+    $compiler = Get-Command javac.exe -ErrorAction SilentlyContinue
+    if ($compiler) { $Jdk = Split-Path (Split-Path $compiler.Source) }
+}
+if (!$AndroidSdk) { $AndroidSdk = $env:ANDROID_SDK_ROOT }
+if (!$AndroidSdk) { $AndroidSdk = $env:ANDROID_HOME }
+if (!$AndroidSdk -and $env:LOCALAPPDATA) {
+    $candidate = Join-Path $env:LOCALAPPDATA 'Android/Sdk'
+    if (Test-Path -LiteralPath $candidate) { $AndroidSdk = $candidate }
+}
+if ($PSBoundParameters.ContainsKey('AndroidSdk')) {
+    if (!$PSBoundParameters.ContainsKey('BuildTools')) { $BuildTools = $null }
+    if (!$PSBoundParameters.ContainsKey('PlatformJar')) { $PlatformJar = $null }
+    if (!$PSBoundParameters.ContainsKey('AdbPath')) { $AdbPath = $null }
+}
+if ($AndroidSdk) {
+    if (!$BuildTools) {
+        $BuildTools = Get-ChildItem (Join-Path $AndroidSdk 'build-tools') -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (!$PlatformJar) {
+        $platform = Get-ChildItem (Join-Path $AndroidSdk 'platforms') -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^android-\d+$' } |
+            Sort-Object { [int]$_.Name.Substring(8) } -Descending | Select-Object -First 1
+        if ($platform) { $PlatformJar = Join-Path $platform.FullName 'android.jar' }
+    }
+    if (!$AdbPath -and (Test-Path (Join-Path $AndroidSdk 'platform-tools/adb.exe'))) { $AdbPath = Join-Path $AndroidSdk 'platform-tools/adb.exe' }
+}
+if (!$AdbPath) { $AdbPath = (Get-Command adb.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+if (!$SigningRoot -and $env:LOCALAPPDATA) {
+    $config = Join-Path $env:LOCALAPPDATA 'Sonic/watch/signing.local.json'
+    if (Test-Path -LiteralPath $config) { $SigningRoot = (Get-Content -Raw -LiteralPath $config | ConvertFrom-Json).backupRoot }
+}
 $checks = [Collections.Generic.List[object]]::new()
 function Add-PathCheck([string]$Category, [string]$Name, [string]$Path, [bool]$Required = $true) {
     $present = $false
@@ -25,39 +75,50 @@ function Add-PathCheck([string]$Category, [string]$Name, [string]$Path, [bool]$R
     })
 }
 Add-PathCheck workspace root $workspacePath
-foreach ($name in @('AGENTS.md', 'Agent.md', 'WATCH5_DEVELOPMENT.md', 'WATCH5_AGENT_QUICKSTART.md', 'WATCH5_ENGINEERING_GUIDE.md', 'docs/watch5/PROJECT_TEMPLATE.md')) {
-    Add-PathCheck 'knowledge' $name (Join-Path $workspacePath $name) $false
+Add-PathCheck knowledge README.md (Join-Path $workspacePath 'README.md') ($framework -or $Profile -eq 'docs')
+if ($framework) {
+    foreach ($file in 'AGENTS.md','01-docs/xiaomi-watch5/README.md','02-tools/check-signing.py','02-tools/check-workspace.py') {
+        Add-PathCheck knowledge $file (Join-Path $workspacePath $file)
+    }
+} else {
+    foreach ($file in 'WATCH5_DEVELOPMENT.md','WATCH5_ENGINEERING_GUIDE.md') {
+        Add-PathCheck knowledge $file (Join-Path $workspacePath $file) $false
+    }
 }
-
 if ($Profile -ne 'docs') {
-    foreach ($tool in @('java', 'javac', 'jar', 'keytool')) {
-        Add-PathCheck 'build-tool' $tool (Join-Path $Jdk "bin/$tool.exe")
+    foreach ($tool in 'java','javac','jar','keytool') {
+        Add-PathCheck build-tool $tool $(if ($Jdk) { Join-Path $Jdk "bin/$tool.exe" })
     }
-    Add-PathCheck 'build-tool' 'android.jar' $PlatformJar
-    foreach ($tool in @('aapt2.exe', 'zipalign.exe', 'lib/d8.jar', 'lib/apksigner.jar')) {
-        Add-PathCheck 'build-tool' $tool (Join-Path $BuildTools $tool)
+    Add-PathCheck build-tool android.jar $PlatformJar
+    foreach ($tool in 'aapt2.exe','zipalign.exe','lib/d8.jar','lib/apksigner.jar') {
+        Add-PathCheck build-tool $tool $(if ($BuildTools) { Join-Path $BuildTools $tool })
     }
-    if (!$AdbPath) {
-        $adbCommand = Get-Command adb -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($adbCommand) { $AdbPath = $adbCommand.Source }
-    }
-    # 离线构建不强制要求 ADB；不执行它，也不启动其服务。
-    Add-PathCheck 'device-tool' 'adb' $AdbPath $false
-    # 只检查签名文件是否存在，不加载或导出签名密钥。
-    Add-PathCheck 'signing' 'existing-development-key' (Join-Path $workspacePath 'tesla-watch/probe/.tools/debug.keystore') $false
+    Add-PathCheck device-tool adb $AdbPath $false
 }
-
-$referenceFiles = switch ($Profile) {
-    'ui' { @('tesla-watch/preview-apk/build.ps1', 'tesla-watch/preview-apk/AndroidManifest.xml', 'tesla-watch/preview-apk/src/cn/sonic/teslapreview/MainActivity.java') }
-    'ble' { @('tesla-watch/ble-app/README.md', 'tesla-watch/ble-app/build.ps1', 'tesla-watch/ble-app/test.ps1', 'tesla-watch/probe/TEST_GUIDE.md') }
-    'port' { @('watch/analysis/ninebot-rea/build-compat.ps1', 'watch/analysis/ninebot-rea/COMPATIBILITY_RESULT.md', 'watch/analysis/ninebot-phone/bridge-probe/SESSION_2026-11-05.md') }
-    'docs' { @('README.md') }
-}
-foreach ($file in $referenceFiles) { Add-PathCheck 'reference' $file (Join-Path $workspacePath $file) ($Profile -eq 'docs') }
 $missingRequired = @($checks | Where-Object { $_.required -and !$_.present })
 $missingOptional = @($checks | Where-Object { !$_.required -and !$_.present })
+if ($Configure -and !$missingRequired.Count) {
+    $paths = @{ WATCH_JDK=$Jdk; WATCH_ANDROID_SDK=$AndroidSdk; WATCH_BUILD_TOOLS=$BuildTools
+        WATCH_PLATFORM_JAR=$PlatformJar; WATCH_ADB=$AdbPath; WATCH_SIGNING_ROOT=$SigningRoot }
+    if ($framework) { $paths.WATCH_WORKSPACE_ROOT = $workspacePath }
+    foreach ($entry in $paths.GetEnumerator()) {
+        if (!$entry.Value) { continue }
+        $value = Get-WatchPath $entry.Value
+        $kind = if ($entry.Key -in 'WATCH_PLATFORM_JAR','WATCH_ADB') { 'Leaf' } else { 'Container' }
+        if (!(Test-Path -LiteralPath $value -PathType $kind)) { throw "路径不可用：$($entry.Key)" }
+        if ($entry.Key -eq 'WATCH_SIGNING_ROOT' -and ($value -eq $workspacePath -or $value.StartsWith($workspacePath + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase))) { throw '备份必须位于工作区外' }
+    }
+    foreach ($entry in $paths.GetEnumerator()) {
+        if (!$entry.Value) { continue }
+        $value = Get-WatchPath $entry.Value
+        [Environment]::SetEnvironmentVariable($entry.Key,$value,'User')
+        [Environment]::SetEnvironmentVariable($entry.Key,$value,'Process')
+    }
+}
 [ordered]@{
-    schema_version = 1
+    schema_version = 2
+    signing_root_available = [bool]($SigningRoot -and (Test-Path -LiteralPath $SigningRoot -PathType Container))
+    configured = [bool]($Configure -and !$missingRequired.Count)
     checked_at = [DateTimeOffset]::Now.ToString('o')
     workspace = $workspacePath
     profile = $Profile
