@@ -1,11 +1,11 @@
 {
-  "CHANGELOG.md": "aedf314c257d0457379e9305c1ff5d073202db63defea4617bc69209cd043213",
+  "CHANGELOG.md": "af7a3b6da6df37417a252118faaa49b6d1bf0b3b0ffa115d6199b61a36ab80f2",
   "LICENSE.upstream.txt": "0ca7f3a382d5d681ced06d6008081c1d51b05a2547c94c3350058efbe7ddb5ee",
-  "SKILL.md": "f901926bc8d0c4688bae026376a6272e231bf46d5e7d6baecebe544a74ebcf72",
+  "SKILL.md": "a7c6c57678a279c5db34f64780a3519fa0d498110f776139fe4b3898f55d6a42",
   "agents/openai.yaml": "e96ef6b28d8e060f08338793593f708d13c4d98f172930c1f197bda47377bc74",
   "assets/passport-console-template.zip": "d6105f69b4b83251e76821682febe8853b70a16f59ce3192948b6b6142c347be",
   "references/provenance.md": "2b5a46b300491f51d9b0890d9c64d6b0ccd254e3654651eec2c4858870cb3df6",
-  "references/validation.md": "3e9c25f5ee00f4e2618f3b5eb68cc24d194e498804331447d21e556f1093d96c",
+  "references/validation.md": "9ca02114984d73c71f87b5db43111dcd184ac23c30172471e0f486829126039e",
   "references/web-config.md": "fa152800f36ac39910d23be2a07372468528a334ac43fedb9e3de253eaa96c32",
-  "references/workspace-rules.md": "b36ec165f40589819c7bf37707408eca7b512240ef7ebc0160510998ea3816dd"
+  "references/workspace-rules.md": "ca61e280c68d4dfb6fe7fd5656a9cdcfe9685664ce92b07efb75d76ca6b34b7c"
 }

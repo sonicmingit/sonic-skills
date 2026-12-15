@@ -1,5 +1,12 @@
 # 更新日志
 
+## 2026-12-15 · 工作区交付副本、仓库边界与离线校验
+
+- 对齐 AI Passport 工作区规则：在 `references/workspace-rules.md` 更新目录树，增补 `00-artifacts/`、`07-tools/`、`hardware-reference.md` 与 `.tools/` 边界说明，明确各项目源码 `baseline` 远程采用相对路径 `../../../03-sources/ai-passport`。
+- 在 `SKILL.md` 与 `references/validation.md` 补充 `00-artifacts/<project-name>/` 最新全量镜像及同名说明（`06-templates/firmware-release.md`）同步流程，以及 `python 07-tools/check-workspace.py` 离线校验步骤。
+- 对齐模型选择与分工规则：按六维难度与风险选择最低合理成本模型，宿主允许时默认子 Agent 实施、主 Agent 复核。
+- 重算 `references/content-hashes.json` 摘要，并同步工作区交付快照 `06-templates/skills/sonic-dev-ai-passport/`。
+
 ## 2026-12-13 执行流程与边界检查
 
 - 校验模板哈希和解压边界，隔离已有工程与新模板。

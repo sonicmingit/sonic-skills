@@ -12,7 +12,9 @@
 
 输出为 `build/FoloToy-AI-Passport-full.bin` 与 `build/firmware/<full-bin-sha256>/`，运行 `python3 tools/archive_firmware.py verify <archive-directory>`。以 manifest 绑定 full.bin、匹配 ELF/MAP、app、bootloader、分区表和 flash_args；额外自定义分区不一定有单独镜像，分段刷写前补齐。相同内容归档按上游约定复用首次 MAP，不拿后续重建 ELF 替代 dirty 固件符号。
 
-交付从 0x0 刷写的 full.bin，绝不把 app-only 放到 0x0。记录 SHA-256、源提交/分支/dirty、配置/依赖/工具链；dirty 源码保存可恢复补丁和新增文件（先检查敏感内容，仅本地归档）。失败构建遗留旧镜像不是本轮产物。归档不等于硬件验收或厂商信任证明，不自动发布含嵌入秘密的固件/调试文件。
+交付从 0x0 刷写的 full.bin，绝不把 app-only 放到 0x0。完整归档写入 `04-projects/<project-name>/releases/<version>/`，记录 SHA-256、源提交/分支/dirty、配置/依赖/工具链；dirty 源码保存可恢复补丁和新增文件（先检查敏感内容，仅本地归档），同版本重建不覆盖已交付记录。失败构建遗留旧镜像不是本轮产物。归档不等于硬件验收或厂商信任证明，不自动发布含嵌入秘密的固件/调试文件。
+
+完整归档核验通过后，将各发行变体最新全量镜像复制为 `00-artifacts/<project-name>/<project-name>-<version>[-<变体>]-full.bin`，按 `06-templates/firmware-release.md` 写同名 `.md`，核对源镜像与副本 SHA-256 一致后移除同一变体的旧副本和旧说明（保留其他变体与 `releases/` 历史归档）。同步更新根 `README.md`、项目 README、`04-projects/README.md` 与 `05-summaries/README.md`，在工作区根目录运行 `python 07-tools/check-workspace.py` 核验。未通过门禁或只有 app-only 镜像的版本不进入 `00-artifacts/`。
 
 ## 实机授权与测试
 
