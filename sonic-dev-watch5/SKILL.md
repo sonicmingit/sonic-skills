@@ -1,6 +1,6 @@
 ---
 name: sonic-dev-小米手表开发
-description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，复用已验证的原生工程、圆屏布局、资源加载和 BLE 排错经验。用于新建手表应用、真机问题诊断及开发交接；不用于 REDMI Watch 5、海外 Wear OS 或 Vela 应用。"
+description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，复用已验证的原生工程、圆屏布局、资源加载和 BLE 排错经验。用于 mi-watch-dev 工作区接手、签名备份核验、外部 APK 同步、新建手表应用和真机问题诊断；不用于 REDMI Watch 5、海外 Wear OS 或 Vela 应用。"
 ---
 
 # sonic-dev-小米手表开发
@@ -11,33 +11,19 @@ description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，�
 
 ## 使用方法
 
-在新聊天中调用 `$sonic-dev-小米手表开发`，并说明应用需求和目标工作目录。例如：“使用 $sonic-dev-小米手表开发，在 E:\Code\Sonic\watch 开发一个倒计时应用，支持开始、暂停和重置。”技能提供已验证的设备基线、工程入口和排错流程。
+在新聊天中调用 `$sonic-dev-小米手表开发`，并说明应用需求和目标工作目录。例如：“使用 $sonic-dev-小米手表开发，在当前手表工作区开发一个倒计时应用，支持开始、暂停和重置。”技能提供已验证的设备基线、工程入口和排错流程。
 
 若技能列表尚未刷新，直接读取本 `SKILL.md`。本技能不包含 Android SDK、JDK、业务源码或个人签名；资料不可达时按下面说明处理，不冒充已经完成工程检查。
 
 ## 开发目录与接手
 
-以用户指定的目标目录为准。本机手表工作区是 `E:/Code/Sonic/watch`。从该根目录接到工作区开发任务，或目标项目位于它的 `03-projects/` 下时，直接按根 `AGENTS.md`、`README.md` 和项目规则执行。项目入口、构建参数和当前状态从项目 README 获取，设备资料按需查阅。
+关联工作区为 [sonicmingit/mi-watch-dev](https://github.com/sonicmingit/mi-watch-dev)。以用户指定目录为准。从所在目录向上找到同时包含 `AGENTS.md`、`README.md` 和 `02-tools/check-workspace.py` 的框架根，支持独立项目内的嵌套 Git 根和不同 worktree。先读当前检出的工作区规则与项目索引，再读项目 README、项目规则和最新交接。目录迁移时以当前分支为准。
 
-```text
-watch/
-├── AGENTS.md
-├── README.md
-├── 01-docs/
-│   ├── xiaomi-watch5/
-│   └── templates/
-├── 02-tools/
-├── 03-projects/<项目目录名>/
-├── 04-artifacts/<项目目录名>/
-└── download/
-    ├── test/
-    └── logs/
-```
-
-- 从根 README 的项目索引定位仓库、用途和交付入口。处理框架或公共工具时只读对应资料。改应用时读项目 AGENTS.md（如有）、README 和相关最新交接，按需追溯历史。
-- 框架管理 `01-docs/`、`02-tools/` 和 `04-artifacts/`。`03-projects/` 只跟踪占位文件，项目使用独立 Git 仓库，分别检查状态与提交，禁用子模块。新项目按下一个可用编号建目录，已有项目沿用索引原名。新增、迁移或仓库地址变化时更新索引。
-- 工作区交付时把最新可分发文件复制到 `04-artifacts/<项目目录名>/`。每个 APK 按 `01-docs/templates/APK_RELEASE.md` 配同名说明，填写稳定的发行变体、版本、包名、兼容设备、安装、验证与待测项。核对源包和副本 SHA-256，确认新文件与说明一致后移除同变体旧交付对，保留其他变体。更新根 README 对应行，在框架根运行 `python 02-tools/check-workspace.py`。签名、对齐和真机结果分别核实。测试与日志归入框架根 `download/`。
-- 工作区外的独立应用沿用自己的目录、构建和交付方式。用户指定独立目录时，即使会话从 `watch/` 根开始，也在指定目录开发；编号目录、统一产物目录和同名 APK 说明是上述工作区模式的约定。
+- `03-projects/` 放独立仓库，框架只跟踪占位文件。`05-apps/` 放随主仓库提交的应用，禁止嵌套仓库。项目标识统一以 `mi-watch` 开头，跨目录唯一。检查各仓库状态并分别提交。
+- `04-links/` 登记外部项目。按 `LINKING.md` 维护项目路径与最新源包，按 `SYNC.md` 核对并同步副本。源码和发布仍归外部项目。
+- 开发、签名、换机和交付前执行[签名与交付](references/delivery.md)。框架提供 `02-tools/check-signing.py` 时用它检查已有交付包。按目标应用和发行渠道分别判断，其他应用的备份缺项单独报告。
+- 交付到 `00-artifacts/<项目标识>/`，按 `01-docs/templates/APK_RELEASE.md` 配同名说明。核对版本、证书、对齐和源包与副本 SHA-256 后，仅替换同变体旧交付对。更新根索引，执行 `python 02-tools/check-workspace.py`。设备证据与待测项分开记录。
+- 工作区外的独立应用沿用其项目流程。用户指定独立目录时在指定目录开发。
 
 ### 独立应用与历史资料
 
@@ -111,6 +97,6 @@ pwsh -NoProfile -File "$skillRoot/scripts/preflight.ps1" -Workspace 'E:/Code/Son
 
 ## 技能维护
 
-唯一维护源位于当前 OneDrive 根目录下的 `AI/skills/sonic/sonic-dev-watch5/`。按 Sonic 规范从 `OneDrive`、`OneDriveConsumer`、`OneDriveCommercial` 环境变量定位；用户明确指定时使用指定位置，多候选或变量缺失按规范处理，不猜固定盘符。本机当前解析为 `E:/Sonic/OneDrive/AI/skills/sonic/sonic-dev-watch5/`，仅是本机记录。英文目录名与中文技能名不同，Codex 用户目录及原工作区使用链接指向维护源，避免独立副本分叉；保存在 OneDrive 目录不等于已经确认云端同步。
+唯一维护源位于当前 OneDrive 根目录下的 `AI/skills/sonic/sonic-dev-watch5/`。按 Sonic 规范从 `OneDrive`、`OneDriveConsumer`、`OneDriveCommercial` 环境变量定位；用户明确指定时使用指定位置，多候选或变量缺失按规范处理，不猜固定盘符。英文目录名与中文技能名不同。更新后核对当前 Agent 实际加载的技能目录，避免安装副本分叉。保存在 OneDrive 目录不等于已经确认云端同步。
 
 修改本技能前先读取同级 `sonic-rules-skills/SKILL.md`；每次实际变更更新 [CHANGELOG.md](CHANGELOG.md)，完成检查后按规范同步到 `sonicmingit/sonic-skills`。仅调用本技能开发手表应用不触发技能发布流程。通用校验器的小写英文命名约定不等于平台实际限制，不能仅据此把中文名称改回英文。

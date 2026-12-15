@@ -2,7 +2,7 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-12-13**。当前共 **19 个技能**。
+最后更新：**2026-12-15**。当前共 **19 个技能**。
 
 ## 分类与命名
 
@@ -35,7 +35,7 @@
 | sonic-dev-Java开发规范 | [sonic-dev-java](sonic-dev-java/SKILL.md) | 本地阿里手册、Java 编码与交付规则、项目架构索引、开发文档模板、Codex 分工及确认后代码审查。 |
 | sonic-dev-AIPassport开发规范 | [sonic-dev-ai-passport](sonic-dev-ai-passport/SKILL.md) | 整合 AI Passport 原五个技能、Sonic 项目归档与模型选择、中文 UI、通用 Web 配置模板及授权固件验收。 |
 | sonic-dev-SD2开发指南 | [sonic-dev-sd2](sonic-dev-sd2/SKILL.md) | 为 ESP8266 SD2 桌面小电视开发或移植固件，查询硬件引脚，诊断刷写、启动与显示问题。 |
-| sonic-dev-小米手表开发 | [sonic-dev-watch5](sonic-dev-watch5/SKILL.md) | 国行 Watch 5 APK 开发；先设计再按难度选择子 Agent 模型，复用圆屏/BLE 经验及固定签名备份，支持换机恢复。 |
+| sonic-dev-小米手表开发 | [sonic-dev-watch5](sonic-dev-watch5/SKILL.md) | 关联 [mi-watch-dev](https://github.com/sonicmingit/mi-watch-dev) 工作区，支持国行 Watch 5 APK 开发、签名核对与外部产物同步。先设计再按难度选择子 Agent 模型，复用圆屏/BLE 经验及固定签名备份，支持换机恢复。 |
 
 ### use：工具、平台与设备使用
 
