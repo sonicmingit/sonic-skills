@@ -2,7 +2,7 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-12-17**。当前共 **20 个技能**。
+最后更新：**2026-12-17**。当前共 **21 个技能**。
 
 ## 分类与命名
 
@@ -11,7 +11,7 @@
 | `rules` | 3 | 规范、约定、创建与维护流程 |
 | `dev` | 4 | 应用或固件开发、移植与调试 |
 | `use` | 7 | 通用工具、外部平台和设备操作 |
-| `svc` | 3 | 自部署服务的业务操作 |
+| `svc` | 4 | 自部署服务的业务操作 |
 | `ops` | 3 | 服务部署、升级、备份、恢复与排错 |
 
 - 英文目录：`sonic-类别-英文用途`，例如 `sonic-dev-watch5`。
@@ -55,6 +55,7 @@
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
 | sonic-svc-3D打印机状态 | [sonic-svc-printer-status](sonic-svc-printer-status/SKILL.md) | 通过 Home Assistant 查询拓竹 H2C 和 A1Mini 状态，区分未知与估计状态，按需附图发送。 |
+| sonic-svc-家庭控制台 | [sonic-svc-hass-console](sonic-svc-hass-console/SKILL.md) | 配置 HASS 家庭控制台的设备、房间与 3D 户型实体，覆盖已确认实体清单、房间归属、黑白名单及户型模型与 HA 实体的绑定。 |
 | sonic-svc-耗材管理 | [sonic-svc-spoolman](sonic-svc-spoolman/SKILL.md) | 使用 Spoolman MCP 或开放 API 入库、补录采购与色值、记录耗材消耗及设备维护。 |
 | sonic-svc-数码账本 | [sonic-svc-digiledger](sonic-svc-digiledger/SKILL.md) | 用 DigiLedger MCP 或开放 API 批量查缺、核对购销凭证、查找商品图并预览方形封面，确认后补录交易和附件。 |
 

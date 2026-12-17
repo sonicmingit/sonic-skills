@@ -1,0 +1,4 @@
+interface:
+  display_name: "sonic-svc-家庭控制台"
+  short_description: "配置 HASS 家庭控制台的设备、房间与 3D 户型实体绑定。"
+  default_prompt: "请使用 $sonic-svc-家庭控制台，先读项目 README 与 FLOORPLAN 说明，再定位要改的实体层（设备/3D户型/房间）和对应配置文件，列出改动方案与校验步骤。"
