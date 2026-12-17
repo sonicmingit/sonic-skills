@@ -66,11 +66,9 @@
 - 默认由 Compose 生成容器名。多环境分别隔离实例名、数据路径和宿主端口；共享依赖必须明确记录。
 - 单文件 Compose 相对路径以配置文件目录为基准；多文件、项目目录覆盖等情况先检查实际解析结果。配置校验避免将含凭据的完整展开结果输出到聊天或公开日志。
 - 仓库 Compose 模板复制到部署根目录后，重新核对 `build.context`、`dockerfile`、挂载、环境文件及脚本引用。构建上下文相对 Compose 文件定位，`dockerfile` 相对构建上下文定位，不能把两者当成同一基准。主配置、覆盖文件与实例参数记录来源及同步方式，不直接用仓库默认值覆盖生产设置。
-- 需要 Compose 插值的环境文件显式约定位置，必要时通过 `--env-file` 指定；Shell 已导出的同名变量可能覆盖文件值，应核对并处理实际冲突，不静默部署到错误项目或使用错误镜像。脚本读取的实例设置不会天然成为 Compose 插值变量，需按格式明确传递；容器 `env_file` 另行配置。
-- 绑定挂载优先使用长语法和 `bind.create_host_path: false`。启动前创建真实数据目录或配置文件；配置只读与否按应用要求确定。
-- 部署在目标服务器执行。远程 Docker context 不会自动把本地文件上传到服务器。
-- CLI 创建容器前先确认 Docker 可访问。已有同名容器时检查所属项目及状态；运行中的容器不代表新配置已生效，停止的容器也不自动视为部署成功。启动原容器、重建和更新按实际任务区分，不默认删除容器。
-- `.env` 的 Compose 插值与容器环境注入分开处理。只向相应服务传递需要的变量；CLI 与 Compose 共用文件时使用两者均支持的简单实值格式，注意引号和插值语义差异。
+- Compose 的宿主参数插值与容器变量分开配置。指定插值环境文件，核对 Shell 导出值的覆盖优先级。CLI 的 `--env-file` 只用于容器变量，端口、路径和镜像等宿主参数由脚本使用明确值或要求调用者预先导出。通过按服务拆分的环境文件或 `-e VAR` 传递必要变量，并检查必需的透传变量已导出。CLI 与 Compose 共用容器环境文件时采用两者兼容的简单 `KEY=value` 格式。凭据值只在运行环境配置。
+- Compose 绑定挂载优先使用长语法和 `bind.create_host_path: false`。启动前准备真实目录或配置文件，按应用要求设置读写模式。CLI 预检查见 [docker-run.sh](script-rules.md#docker-runsh)。
+- 在目标服务器上执行部署和挂载检查，确保 Docker daemon 使用同一宿主上的路径。远程 Docker context 不会自动上传本地文件。
 - 镜像记录可识别版本或摘要。未知镜像路径、配置、端口不得凭模板猜测。数据库依赖就绪按应用需求配置健康检查及启动条件。
 - 权限按实际 UID/GID 设置，不统一 `chmod 777`。标准输出由 Docker 日志机制管理，按应用配置保留策略；`logs/` 不会自动收集标准输出。
 
@@ -80,5 +78,7 @@
 - [Docker 绑定挂载](https://docs.docker.com/engine/storage/bind-mounts/)
 - [Compose 项目名](https://docs.docker.com/compose/how-tos/project-name/)
 - [Compose 挂载语法](https://docs.docker.com/reference/compose-file/services/#volumes)
+- [Compose 命名卷](https://docs.docker.com/reference/compose-file/volumes/)
+- [Docker 自定义 bridge 网络](https://docs.docker.com/engine/network/drivers/bridge/)
 - [Compose 环境变量](https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/)
 - [Compose 依赖就绪](https://docs.docker.com/compose/how-tos/startup-order/)

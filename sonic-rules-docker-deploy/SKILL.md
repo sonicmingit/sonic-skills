@@ -18,4 +18,4 @@ description: 为自研或第三方项目规划、生成和审查 Linux Docker �
 
 ## 交付检查
 
-检查相对路径、挂载、配置来源和敏感信息。条件允许时用实际参数执行 `docker compose -f docker-compose.yaml config --quiet`，用 `bash -n` 逐个检查 Bash 文件。报告文件清单、两种方式的差异、已做检查与未验证项。静态检查不能证明上线成功。
+检查相对路径、挂载、配置来源和敏感信息。核对 Bash 文件为 LF 换行，条件允许时用 `bash -n` 检查语法，并用实际参数执行 `docker compose -f docker-compose.yaml config --quiet`。报告文件清单、两种方式的差异、已做检查与未验证项。
