@@ -2,13 +2,13 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-12-15**。当前共 **19 个技能**。
+最后更新：**2026-12-17**。当前共 **20 个技能**。
 
 ## 分类与命名
 
 | 类别 | 数量 | 适用范围 |
 |---|---:|---|
-| `rules` | 2 | 规范、约定、创建与维护流程 |
+| `rules` | 3 | 规范、约定、创建与维护流程 |
 | `dev` | 4 | 应用或固件开发、移植与调试 |
 | `use` | 7 | 通用工具、外部平台和设备操作 |
 | `svc` | 3 | 自部署服务的业务操作 |
@@ -26,6 +26,7 @@
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
 | sonic-rules-技能创建规范 | [sonic-rules-skills](sonic-rules-skills/SKILL.md) | 统一技能分类、命名、中文文档、更新日志和仓库索引，管理 OneDrive、GitHub 与本机技能之间的同步。 |
+| sonic-rules-Docker部署规则 | [sonic-rules-docker-deploy](sonic-rules-docker-deploy/SKILL.md) | 规划和审查 Docker 目录、挂载与配置，生成 Compose、部署脚本和 README，可独立使用。 |
 | sonic-rules-项目交接与分工 | [sonic-rules-project-handoff](sonic-rules-project-handoff/SKILL.md) | 维护项目规则、计划与交接记录。Codex 按任务选模并分批调度，最多并发 3 个子 Agent。其他宿主由用户选择是否分工。 |
 
 ### dev：开发
@@ -61,7 +62,7 @@
 
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
-| sonic-ops-规范部署 | [sonic-ops-deploy](sonic-ops-deploy/SKILL.md) | 生成或执行 Docker 部署，整理已有目录，保留实例配置与数据，处理代码更新、配置合并和失败恢复。 |
+| sonic-ops-规范部署 | [sonic-ops-deploy](sonic-ops-deploy/SKILL.md) | 执行 Docker 部署、更新、目录迁移、验收与失败恢复。需同时安装 Docker 部署规则。 |
 | sonic-ops-飞书插件运维 | [sonic-ops-openclaw-lark](sonic-ops-openclaw-lark/SKILL.md) | 在官方自动升级失败时，备份并手动更新 OpenClaw 飞书插件，检查配置和升级结果。 |
 | sonic-ops-T3配置同步 | [sonic-ops-t3-config-sync](sonic-ops-t3-config-sync/SKILL.md) | 备份、恢复或同步 T3 Code 应用配置（账号、设置、MCP 服务器等）到指定目录，支持可选聊天数据备份、清单校验和分阶段恢复。 |
 
