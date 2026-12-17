@@ -26,7 +26,7 @@
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
 | sonic-rules-技能创建规范 | [sonic-rules-skills](sonic-rules-skills/SKILL.md) | 统一技能分类、命名、中文文档、更新日志和仓库索引，管理 OneDrive、GitHub 与本机技能之间的同步。 |
-| sonic-rules-Docker部署规则 | [sonic-rules-docker-deploy](sonic-rules-docker-deploy/SKILL.md) | 规划和审查 Docker 目录、挂载与配置，生成 Compose、部署脚本和 README，可独立使用。 |
+| sonic-rules-Docker部署规则 | [sonic-rules-docker-deploy](sonic-rules-docker-deploy/SKILL.md) | 为自研和第三方项目生成或审查 docker-compose.yaml、独立的 docker-run.sh 和部署 README。 |
 | sonic-rules-项目交接与分工 | [sonic-rules-project-handoff](sonic-rules-project-handoff/SKILL.md) | 维护项目规则、计划与交接记录。Codex 按任务选模并分批调度，最多并发 3 个子 Agent。其他宿主由用户选择是否分工。 |
 
 ### dev：开发

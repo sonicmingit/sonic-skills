@@ -1,4 +1,4 @@
 interface:
   display_name: "sonic-rules-Docker部署规则"
-  short_description: "规划和审查 Docker 部署目录、挂载、配置及脚本，生成部署文件与中文说明"
-  default_prompt: "使用 $sonic-rules-Docker部署规则，检查当前项目并生成适用的 Docker 部署文件和 README，仅做静态校验。"
+  short_description: "为自研和第三方项目生成或审查 Compose、独立 docker-run.sh 及部署说明"
+  default_prompt: "使用 $sonic-rules-Docker部署规则，为当前项目生成相互对应的 docker-compose.yaml 和独立 docker-run.sh，补齐 README 并做静态检查。"
