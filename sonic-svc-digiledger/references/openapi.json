@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "DigiLedger 对外 Agent API",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "对外接口默认关闭。PC 系统设置生成 Token 并选择只读或读写权限。Token 仅保护 /api/open/**；内部管理页面与接口需保留在可信网络或已有网关认证之后。请求/响应字段为 camelCase，筛选参数为 snake_case。写请求无幂等保证，不应盲目自动重试。"
   },
   "servers": [
@@ -1320,6 +1320,203 @@
           "401": {"$ref": "#/components/responses/Unauthorized"},
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
+      },
+      "post": {
+        "operationId": "createUpgradeRoute",
+        "summary": "新建升级路线，可用 firstNode 同时挂接首个节点",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"type": "integer", "format": "int64", "minimum": 1}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RouteCreate"}}}
+        }
+      }
+    },
+    "/upgrade-routes/{id}": {
+      "put": {
+        "operationId": "updateUpgradeRoute",
+        "summary": "修改升级路线基础信息",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RouteUpdate"}}}
+        }
+      },
+      "delete": {
+        "operationId": "deleteUpgradeRoute",
+        "summary": "删除升级路线（逻辑删除节点和连线）",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
+      }
+    },
+    "/upgrade-routes/{id}/nodes": {
+      "post": {
+        "operationId": "addUpgradeNode",
+        "summary": "在路线中新增节点并创建关系",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {"$ref": "#/components/schemas/Envelope"},
+                    {"type": "object", "properties": {"data": {"type": "integer", "format": "int64", "minimum": 1}}}
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RouteNodeCreate"}}}
+        }
+      }
+    },
+    "/upgrade-routes/{id}/nodes/{node_id}": {
+      "put": {
+        "operationId": "updateUpgradeNode",
+        "summary": "更新节点信息，保留连接和位置",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RouteNodeUpdate"}}}
+        }
+      },
+      "delete": {
+        "operationId": "deleteUpgradeNode",
+        "summary": "删除节点及关联关系，可选重连唯一前后代",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "query",
+            "name": "reconnect",
+            "schema": {"type": "boolean", "default": false}
+          }
+        ]
+      }
+    },
+    "/upgrade-routes/{id}/links/{link_id}": {
+      "delete": {
+        "operationId": "deleteUpgradeLink",
+        "summary": "删除指定升级关系并保留其余连线",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ]
       }
     },
     "/upgrade-routes/{id}/graph": {
@@ -1706,6 +1903,259 @@
             "minimum": 1
           }
         }
+      },
+      "RouteNodeCreate": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "真实物品节点必填"
+          },
+          "nodeType": {
+            "type": "string",
+            "enum": ["ASSET", "WISHLIST", "PLANNED"]
+          },
+          "wishlistId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "心愿节点必填"
+          },
+          "mainline": {
+            "type": "boolean",
+            "description": "旧版主物品标记"
+          },
+          "anchorNodeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "基于已有节点添加时的锚点"
+          },
+          "position": {
+            "type": "string",
+            "enum": ["BEFORE", "ALTERNATIVE", "AFTER"],
+            "description": "相对锚点的位置：前代、同级或后代"
+          },
+          "beforeMode": {
+            "type": "string",
+            "enum": ["INSERT", "BRANCH"],
+            "description": "添加前代时的插入与分支选择"
+          },
+          "relationType": {
+            "type": "string",
+            "enum": ["PARALLEL", "ALTERNATIVE"],
+            "description": "同级横向关系，省略时用 ALTERNATIVE"
+          },
+          "insertLinkId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "插入一代时指定要替换的原始关系"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "仅旧版独立创建可显式传入"
+          },
+          "sort": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "alternativePurpose": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "targetName": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "旧计划节点必填"
+          },
+          "periodLabel": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "plannedBudget": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expectedRecovery": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PLANNED", "READY", "EXECUTING", "COMPLETED", "CANCELLED"]
+          }
+        },
+        "description": "按 nodeType 或 assetId/wishlistId 决定来源。真实物品节点需 assetId；心愿节点需 wishlistId；计划节点需 targetName。基于锚点添加时按 position 选择位置。"
+      },
+      "RouteNodeUpdate": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "真实物品节点需与 nodeType 一起提交"
+          },
+          "nodeType": {
+            "type": "string",
+            "enum": ["ASSET", "WISHLIST", "PLANNED"]
+          },
+          "wishlistId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "mainline": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "alternativePurpose": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "targetName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "periodLabel": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "plannedBudget": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expectedRecovery": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PLANNED", "READY", "EXECUTING", "COMPLETED", "CANCELLED"]
+          }
+        },
+        "description": "更新节点时保留原有连接和位置。需携带 nodeType 及对应来源（assetId 或 wishlistId），否则会按计划节点处理并清空来源。"
+      },
+      "RouteCreate": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "rootAssetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "路线起点物品，可省略由 firstNode 推导"
+          },
+          "mainAssetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "当前使用的主物品，须已挂入该路线"
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "planYear": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 2000,
+            "maximum": 2200
+          },
+          "annualBudget": {
+            "type": "number",
+            "minimum": 0
+          },
+          "routeType": {
+            "type": "string",
+            "enum": ["ACTUAL", "PLAN", "MIXED"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "COMPLETED", "ARCHIVED"]
+          },
+          "firstNode": {
+            "$ref": "#/components/schemas/RouteNodeCreate"
+          }
+        }
+      },
+      "RouteUpdate": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "rootAssetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "mainAssetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "须已挂入该路线；省略时保留原主物品"
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "planYear": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 2000,
+            "maximum": 2200
+          },
+          "annualBudget": {
+            "type": "number",
+            "minimum": 0
+          },
+          "routeType": {
+            "type": "string",
+            "enum": ["ACTUAL", "PLAN", "MIXED"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "COMPLETED", "ARCHIVED"]
+          }
+        },
+        "description": "rootAssetId、mainAssetId、routeType、status 省略时保留原值；remark、planYear、annualBudget 省略或为 null 时清空。"
       },
       "AssetCreate": {
         "type": "object",

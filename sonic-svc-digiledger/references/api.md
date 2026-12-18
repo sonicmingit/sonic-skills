@@ -141,7 +141,15 @@ python3 scripts/digiledger.py list --keyword 相机
 | GET | `/wishlist/{id}/price-history` | `wishlist-price-history 8` |
 | PATCH | `/wishlist/{id}/price` | `wishlist-price 8 --json-file price.json` |
 | GET | `/upgrade-routes` | `routes` |
+| POST | `/upgrade-routes` | `route-create --json-file route.json` |
+| PUT / DELETE | `/upgrade-routes/{id}` | `route-update 6 --json-file changes.json` / `route-delete 6` |
 | GET | `/upgrade-routes/{id}/graph` | `route-graph 6` |
+| POST | `/upgrade-routes/{id}/nodes` | `route-node 6 --json-file node.json` |
+| PUT / DELETE | `/upgrade-routes/{id}/nodes/{node_id}` | `route-node-update 6 5 --json-file changes.json` / `route-node-delete 6 5 [--reconnect]` |
+| POST | `/upgrade-routes/{id}/links` | `route-link 6 --json-file link.json` |
+| PATCH | `/upgrade-routes/{id}/links/{link_id}/relation` | `route-relation 6 9 --json-file changes.json` |
+| DELETE | `/upgrade-routes/{id}/links/{link_id}` | `route-link-delete 6 9` |
+| PATCH | `/upgrade-routes/{id}/nodes/{node_id}/predecessor` | `route-predecessor 6 5 --json-file changes.json` |
 
 - 支出 API 支持 `date_from`、`date_to`、`category_id`、`type`、`platform_id`、`keyword`、`page`、`page_size`。总额、趋势和分类汇总覆盖全部命中记录，`records.items` 是分页明细，`records.total` 是明细总条数。
 - 用物品详情取得购买、出售记录 ID。购买新增使用前文的购买字段，例如 `{"type":"ACCESSORY","name":"充电器","price":99,"purchaseDate":"2026-10-09"}`。配件已关联出售记录时，必须先处理该出售记录才能删除购买记录或更改其类型。
@@ -202,15 +210,23 @@ Agent 使用 Token 不能变更 Token 设置或启用权限；这些由 PC 系�
 
 - `SEQUENCE` 表示前后代。仅在 `calculationStatus=READY` 时报告确定的换机净支出 `replacementNetOutflow`（新主购支出减旧机整机出售净收入）。`purchasePriceDelta` 是两次主购的价差。待出售、缺资料、日期异常分别标明原因，空值不计零。
 - `PARALLEL` 表示并行设备，`ALTERNATIVE` 表示备选。两类横向关系均不计算换机支出。区分 `actualSummary` 与 `planSummary`，备选预算、心愿和预计回收不计为实际交易。按物品 ID 去重，保留真实发生的支出，展示 `warnings` 和节点 `dataWarnings`。
+- 新建路线用 `route-create`，可同时传 `firstNode` 挂接首个节点，避免产生空路线。新增节点用 `route-node`，按锚点 `position`（BEFORE / ALTERNATIVE / AFTER）落位并连线；真实物品节点需 `assetId`，心愿节点需 `wishlistId`，计划节点需 `targetName`。改节点信息用 `route-node-update`，须携带 `nodeType` 与来源，否则会按计划节点处理并清空原来源。删除节点可选 `--reconnect` 把唯一直接前后代连成一条关系。
 - 修改前重新取图。改接前代会移动同列后续节点，若目标有后继，须明确插入位置。多条候选关系时确认具体连线。冲突或超时重新取图比对，不盲目重试。旧图缺少关系字段时只报告可核实信息。
 
-### Agent API 1.3 写入
+### Agent API 1.4 写入
 
 以下命令均追加 `--json-file <路径>`，文件内容是请求体，不含 MCP 外层参数。路径 ID 均为正整数。
 
 | 方法与路径 | CLI | 请求体 |
 |---|---|---|
 | POST `/wishlist/{id}/purchase` | `wishlist-purchase 8` | 同新增物品，必须含且仅含一条 PRIMARY 主购，日期与主档一致，返回物品 ID |
+| POST `/upgrade-routes` | `route-create` | `name` 必填，可选 `routeType`、`status`、`remark`、`planYear`、`annualBudget` 与 `firstNode`，返回路线 ID |
+| PUT `/upgrade-routes/{id}` | `route-update 1` | `name` 必填；`rootAssetId`、`mainAssetId`、`routeType`、`status` 省略保留，`remark`、`planYear`、`annualBudget` 省略清空 |
+| DELETE `/upgrade-routes/{id}` | `route-delete 1` | 无请求体，逻辑删除节点和连线 |
+| POST `/upgrade-routes/{id}/nodes` | `route-node 1` | 见「路线图」节点字段，返回节点 ID |
+| PUT `/upgrade-routes/{id}/nodes/{node_id}` | `route-node-update 1 5` | 节点信息字段，保留连接和位置 |
+| DELETE `/upgrade-routes/{id}/nodes/{node_id}` | `route-node-delete 1 5 [--reconnect]` | 无请求体，可选重连唯一前后代 |
 | POST `/upgrade-routes/{id}/links` | `route-link 1` | `fromNodeId`、`toNodeId`、`relationType`，可选 `remark`，返回连线 ID |
 | PATCH `/upgrade-routes/{id}/links/{link_id}/relation` | `route-relation 1 9` | `relationType` 仅限 PARALLEL 或 ALTERNATIVE |
+| DELETE `/upgrade-routes/{id}/links/{link_id}` | `route-link-delete 1 9` | 无请求体 |
 | PATCH `/upgrade-routes/{id}/nodes/{node_id}/predecessor` | `route-predecessor 1 5` | `predecessorNodeId` 和 `insert` 必填。尽量携带原 `predecessorLinkId`，插入已有后继前用 true 并指定 `successorLinkId`，无后继用 false |
