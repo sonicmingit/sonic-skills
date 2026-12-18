@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "DigiLedger 对外 Agent API",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "对外接口默认关闭。PC 系统设置生成 Token 并选择只读或读写权限。Token 仅保护 /api/open/**；内部管理页面与接口需保留在可信网络或已有网关认证之后。请求/响应字段为 camelCase，筛选参数为 snake_case。写请求无幂等保证，不应盲目自动重试。"
   },
   "servers": [
@@ -1085,6 +1085,217 @@
         }
       }
     },
+    "/wishlist/{id}/purchase": {
+      "post": {
+        "operationId": "purchaseWish",
+        "summary": "确认心愿并转成物品。先查重并确认，仅提交一条 PRIMARY 主购。已关联时返回原物品 ID。",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {"$ref": "#/components/schemas/AssetCreate"},
+                  {"type": "object", "required": ["purchases"], "properties": {
+                    "purchases": {"type": "array", "minItems": 1, "maxItems": 1, "items": {
+                      "type": "object", "properties": {"type": {"type": "string", "enum": ["PRIMARY"]}}
+                    }}
+                  }}
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upgrade-routes/{id}/links": {
+      "post": {
+        "operationId": "addRouteLink",
+        "summary": "确认路线及两端节点后新增升级、并行或备选关系。",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteLinkCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upgrade-routes/{id}/links/{link_id}/relation": {
+      "patch": {
+        "operationId": "changeRelation",
+        "summary": "确认后在并行与备选间切换，保留原连线 ID。",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteRelation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upgrade-routes/{id}/nodes/{node_id}/predecessor": {
+      "patch": {
+        "operationId": "changePredecessor",
+        "summary": "先核对路线图并确认受影响的后续节点，再改接前代。",
+        "responses": {
+          "200": {
+            "description": "统一响应，检查 code。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutePredecessor"
+              }
+            }
+          }
+        }
+      }
+    },
     "/upgrade-routes": {
       "get": {
         "operationId": "listUpgradeRoutes",
@@ -1322,6 +1533,26 @@
           "url"
         ]
       },
+      "SpecItem": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "参数名称，如「外观颜色」「机身材质」「屏幕规格」；兼容旧版无标签条目时可为空"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "参数具体内容"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
       "PurchaseCreate": {
         "type": "object",
         "properties": {
@@ -1402,6 +1633,80 @@
         ],
         "description": "ACCESSORY/SERVICE 还需 name；ACCESSORY 不保存质保。不要编造价格或日期。"
       },
+      "RouteLinkCreate": {
+        "type": "object",
+        "required": [
+          "fromNodeId",
+          "toNodeId",
+          "relationType"
+        ],
+        "properties": {
+          "fromNodeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "toNodeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "relationType": {
+            "type": "string",
+            "enum": [
+              "SEQUENCE",
+              "PARALLEL",
+              "ALTERNATIVE"
+            ]
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "RouteRelation": {
+        "type": "object",
+        "required": [
+          "relationType"
+        ],
+        "properties": {
+          "relationType": {
+            "type": "string",
+            "enum": [
+              "PARALLEL",
+              "ALTERNATIVE"
+            ]
+          }
+        }
+      },
+      "RoutePredecessor": {
+        "type": "object",
+        "required": [
+          "predecessorNodeId",
+          "insert"
+        ],
+        "properties": {
+          "predecessorNodeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "insert": {
+            "type": "boolean"
+          },
+          "predecessorLinkId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "successorLinkId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      },
       "AssetCreate": {
         "type": "object",
         "properties": {
@@ -1442,7 +1747,17 @@
           },
           "specifications": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "兼容旧版的配置规格文本；推荐改用 specItems 数组或每行一条「参数名：参数值」"
+          },
+          "specItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecItem"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "description": "推荐的结构化配置规格列表（[{label, value}]），传入时优先于 specifications 并同步格式化保存"
           },
           "status": {
             "type": "string",
@@ -1484,7 +1799,8 @@
           },
           "notes": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "物品备注，支持 Markdown 语法（标题、加粗、列表、引用、行内代码、待办与外链）"
           },
           "tagIds": {
             "type": "array",
@@ -1548,7 +1864,17 @@
           },
           "specifications": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "兼容旧版的配置规格文本；推荐改用 specItems 数组或每行一条「参数名：参数值」"
+          },
+          "specItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecItem"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "description": "推荐的结构化配置规格列表（[{label, value}]），传入时优先于 specifications 并同步格式化保存"
           },
           "status": {
             "type": "string",
@@ -1590,7 +1916,8 @@
           },
           "notes": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "物品备注，支持 Markdown 语法（标题、加粗、列表、引用、行内代码、待办与外链）"
           },
           "tagIds": {
             "type": "array",
@@ -1974,7 +2301,17 @@
           },
           "specifications": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "兼容旧版的配置规格文本；推荐改用 specItems 数组或每行一条「参数名：参数值」"
+          },
+          "specItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecItem"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "description": "结构化配置规格列表（[{label, value}]）；传入 [] 或 null 清空配置规格"
           },
           "status": {
             "type": "string",
@@ -2015,7 +2352,8 @@
           },
           "notes": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "物品备注，支持 Markdown 语法"
           },
           "id": {
             "type": "integer",
@@ -2394,8 +2732,25 @@
           "routeId": {"type": "integer", "format": "int64", "minimum": 1},
           "routeName": {"type": "string"},
           "route": {"$ref": "#/components/schemas/UpgradeRoute"},
-          "nodes": {"type": "array", "items": {"type": "object"}},
-          "links": {"type": "array", "items": {"type": "object"}},
+          "nodes": {"type": "array", "items": {"type": "object", "properties": {
+            "nodeId": {"type": "integer", "format": "int64"},
+            "nodeType": {"type": "string"},
+            "assetId": {"type": "integer", "format": "int64", "nullable": true},
+            "wishlistId": {"type": "integer", "format": "int64", "nullable": true},
+            "dataWarnings": {"type": "array", "items": {"type": "string"}},
+            "level": {"type": "integer", "minimum": 1},
+            "laneId": {"type": "integer", "format": "int64"},
+            "laneOrder": {"type": "integer", "minimum": 0}
+          }}},
+          "links": {"type": "array", "items": {"type": "object", "properties": {
+            "linkId": {"type": "integer", "format": "int64"},
+            "calculationStatus": {"type": "string"},
+            "replacementNetOutflow": {"type": "number", "nullable": true},
+            "purchasePriceDelta": {"type": "number", "nullable": true},
+            "fromNodeId": {"type": "integer", "format": "int64"},
+            "toNodeId": {"type": "integer", "format": "int64"},
+            "relationType": {"type": "string", "enum": ["SEQUENCE", "PARALLEL", "ALTERNATIVE"]}
+          }}},
           "warnings": {"type": "array", "items": {"type": "string"}},
           "actualSummary": {"type": "object"},
           "planSummary": {"type": "object"}

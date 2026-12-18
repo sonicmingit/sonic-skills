@@ -37,11 +37,11 @@ MCP 与 DigiLedger Skill 共用账本、统计和图库服务。
 | --- | --- | --- |
 | 物品和字典 | `inspect_assets`、`list_assets`、`get_asset`、`list_predecessor_options`、`list_categories`、`list_brands`、`list_platforms`、`list_tags` | `create_asset`、`update_asset`、`delete_asset` |
 | 购买与出售 | 用 `get_asset` 查明细和记录 ID | `create_purchase`、`update_purchase`、`delete_purchase`、`create_sale`、`update_sale`、`delete_sale` |
-| 心愿与关注价 | `list_wishlist`、`get_wishlist_item`、`get_wishlist_price_history` | `create_wishlist_item`、`update_wishlist_item`、`record_wishlist_price` |
-| 统计与升级路线 | `get_dashboard_summary`、`get_spending`、`list_upgrade_routes`、`get_upgrade_route_graph` | |
+| 心愿与关注价 | `list_wishlist`、`get_wishlist_item`、`get_wishlist_price_history` | `create_wishlist_item`、`update_wishlist_item`、`record_wishlist_price`、`purchase_wishlist_item` |
+| 统计与升级路线 | `get_dashboard_summary`、`get_spending`、`list_upgrade_routes`、`get_upgrade_route_graph` | `add_upgrade_link`、`change_upgrade_relation`、`change_upgrade_predecessor` |
 | 图片 | `get_asset_image`、`search_cover_images`、`preview_cover`、`search_mtphotos`、`get_mtphotos_thumbnail` | `save_cover`、`upload_image`、`import_mtphotos_image` |
 
-当前版本的只读模式提供 20 个工具，读写模式提供 35 个工具。服务器逐次检查写权限。权限或后端版本变更后刷新客户端工具列表。
+当前版本的只读模式提供 20 个工具，读写模式提供 39 个工具。服务器逐次检查写权限。权限或后端版本变更后刷新客户端工具列表。
 以当前连接的 `tools/list` 为准。工具参数见其 JSON Schema，业务字段见 [API 指南](api.md)。
 成功结果通常在 `content` 中返回 JSON 文本，`get_mtphotos_thumbnail` 和 `get_asset_image` 返回 MCP 图片。`preview_cover` 返回 JPEG 方图及 `sha256=…` 文本。失败时 `isError: true`。
 新增物品、购买记录和心愿返回 `{"id":42}`。新增和编辑出售返回出售明细。图片上传或导入返回 `objectKey` 和 `url`。
@@ -61,7 +61,7 @@ MCP 与 DigiLedger Skill 共用账本、统计和图库服务。
 | `search_mtphotos` | `{"query":"索尼 A7C II","mode":"CLIP","page":1}` |
 | `get_mtphotos_thumbnail` 或 `import_mtphotos_image` | `{"id":123}`（搜索结果中的照片 ID） |
 | `upload_image` | `{"content_base64":"<文件的 Base64 内容>"}`，最多 4 MiB，格式为 PNG、JPEG、WebP 或 GIF |
-| `update_asset` | `{"id":42,"patch":{"coverImageUrl":"<上传或导入返回的 objectKey>"}}` |
+| `update_asset` | `{"id":42,"patch":{"coverImageUrl":"<objectKey>","specItems":[{"label":"机身颜色","value":"银色"}],"notes":"- 实付 `¥2,209.15`"}}` |
 
 写请求超时后，先查询实际状态再决定是否重试。MT Photos 搜索和导入使用系统设置中已启用的图库。查到的照片 ID 用于预览或导入选中缩略图。仅上传时返回 `objectKey`，设封面才再次调用物品编辑工具。
 
@@ -80,3 +80,14 @@ MCP 与 DigiLedger Skill 共用账本、统计和图库服务。
 自定义 MCP 地址不会修改服务监听端口或路由；通过反向代理映射公网地址即可。当前实例为共享账本。
 
 本指南可通过 `/api/agent-resources/mcp.md` 获取，也包含在 Skill 下载包的 `references/mcp.md` 中。
+
+## 心愿购买与路线编辑
+
+Agent API 1.3 新增以下读写工具。示例 ID、金额和日期须替换为核实值。先按 [业务规则](api.md#心愿和路线规则) 检查并取得确认。路线编辑范围为已有节点之间的关系。
+
+| 工具 | arguments |
+|---|---|
+| `purchase_wishlist_item` | `{"id":8,"asset":{"name":"相机","categoryId":3,"status":"使用中","purchases":[{"type":"PRIMARY","price":100,"purchaseDate":"2026-10-09"}]}}` |
+| `add_upgrade_link` | `{"id":1,"link":{"fromNodeId":3,"toNodeId":5,"relationType":"PARALLEL"}}` |
+| `change_upgrade_relation` | `{"id":1,"link_id":9,"patch":{"relationType":"ALTERNATIVE"}}` |
+| `change_upgrade_predecessor` | `{"id":1,"node_id":5,"patch":{"predecessorNodeId":3,"insert":false,"predecessorLinkId":7}}` |

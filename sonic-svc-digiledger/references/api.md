@@ -79,7 +79,8 @@ python3 scripts/digiledger.py list --keyword 相机
 | brandId / brand | integer / string | 可选，字典品牌 ID / 自定义品牌名称（最多 100 字） |
 | model / serialNo | string | 可选，各最多 200 字 |
 | predecessorAssetId | integer | 可选，正整数，关联上代物品；编辑时 null 解除关联 |
-| specifications / notes | string | 可选，配置规格 / 备注 |
+| specItems | array | 可选，推荐的结构化配置规格列表，最多 50 项 `{label?, value}`；传入时优先于 `specifications` 并同步格式化保存 |
+| specifications / notes | string | 可选，`specifications` 为兼容旧版的纯文本规格（推荐每行 `参数名：参数值`）；`notes` 为物品备注，支持 Markdown 语法 |
 | purchaseDate / retiredDate | string | 可选，YYYY-MM-DD；退役日期不得早于购买日期 |
 | coverImageUrl | string | 可选，最多 500 字；现有封面地址或对象存储 key |
 | relatedLinks | array | 可选，最多 20 条 `{url,description}`；url 必填最多 2000 字，description 最多 200 字 |
@@ -100,7 +101,11 @@ python3 scripts/digiledger.py list --keyword 相机
   "brand": "索尼",
   "model": "ILCE-7CM2",
   "status": "使用中",
-  "specifications": "银色机身",
+  "specItems": [
+    {"label": "机身颜色", "value": "银色"},
+    {"label": "传感器", "value": "约 3300 万像素全画幅 Exmor R CMOS"}
+  ],
+  "notes": "#### 购入说明\n- 官方渠道首发购入，含机身与原装电池\n> 实付 `¥12,999.00`",
   "purchases": [{"type":"PRIMARY","price":12999,"purchaseDate":"2026-10-09","quantity":1}]
 }
 ```
@@ -112,7 +117,7 @@ python3 scripts/digiledger.py list --keyword 相机
 `PATCH /assets/42`，例如 `{"notes":"放在书房","serialNo":"ABC123"}`。
 
 只提交要改的字段；允许新增表中的主档字段，但不允许 `purchases`、`id`、成本或出售记录等字段。未知字段报错。
-未提交字段、标签、链接和购买记录均保留；显式 `null` 清空可空字段，`tagIds: []` 和 `relatedLinks: []` 清空相应集合；必填字段不能清空。
+未提交字段、标签、链接和购买记录均保留；显式 `null` 清空可空字段，`tagIds: []`、`relatedLinks: []` 和 `specItems: []` 清空相应集合；必填字段不能清空。
 继承系统状态规则：将状态设为“已丢弃”会清理出售记录；此操作应由用户明确要求。
 存在主购记录时购买日期以主购记录为准。编辑后 GET 详情核验。
 
@@ -181,3 +186,31 @@ python3 scripts/digiledger.py list --keyword 相机
 Agent 使用 Token 不能变更 Token 设置或启用权限；这些由 PC 系统设置管理。
 
 机器可读文档：`/api/agent-resources/openapi.json`。本指南在 `backend/src/main/resources/agent-skill/sonic-svc-digiledger/references/api.md` 维护，同时随技能包发布。
+
+## 心愿和路线规则
+
+### 心愿价格与成交
+
+先按型号、品牌和版本核对心愿，查 `convertedAssetId` 和 `relatedAssets`。相似物品仅作候选。已绑定时查物品主购，不重新转换。需关联已有物品时暂停，新接口只支持转为新物品。确认购买后核对心愿状态、物品 ID、主购及路线节点，重复请求返回已绑定 ID，不重写原成交快照。
+
+- `expectedPrice` 是目标价，`currentPrice` 是当前关注价，`purchasedPrice` 是成交快照。成交超预算金额为成交价减目标价。购买后降价金额为成交价减购后关注价。历史最低价只统计有记录的样本，区分购前与购后，缺值不按零处理。
+- 已购买仍可记录关注价。先查历史排除重复。1.3 按服务端本地时间比较采集时刻，较早价格只进历史，同一时刻以后写为准。旧版或版本不明时，先说明补录可能覆盖当前价，确认风险后再写。超时先对照采集时刻和价格查历史。
+
+### 路线图
+
+用 `route-graph` 的 `nodeId` 对应连线端点，不能混用物品、心愿、节点和连线 ID。`level` 表示层级，`laneId` 标识分支，`laneOrder` 表示列顺序。以连线判断关系，不能仅凭行列或购买时间推断前后代。
+
+- `SEQUENCE` 表示前后代。仅在 `calculationStatus=READY` 时报告确定的换机净支出 `replacementNetOutflow`（新主购支出减旧机整机出售净收入）。`purchasePriceDelta` 是两次主购的价差。待出售、缺资料、日期异常分别标明原因，空值不计零。
+- `PARALLEL` 表示并行设备，`ALTERNATIVE` 表示备选。两类横向关系均不计算换机支出。区分 `actualSummary` 与 `planSummary`，备选预算、心愿和预计回收不计为实际交易。按物品 ID 去重，保留真实发生的支出，展示 `warnings` 和节点 `dataWarnings`。
+- 修改前重新取图。改接前代会移动同列后续节点，若目标有后继，须明确插入位置。多条候选关系时确认具体连线。冲突或超时重新取图比对，不盲目重试。旧图缺少关系字段时只报告可核实信息。
+
+### Agent API 1.3 写入
+
+以下命令均追加 `--json-file <路径>`，文件内容是请求体，不含 MCP 外层参数。路径 ID 均为正整数。
+
+| 方法与路径 | CLI | 请求体 |
+|---|---|---|
+| POST `/wishlist/{id}/purchase` | `wishlist-purchase 8` | 同新增物品，必须含且仅含一条 PRIMARY 主购，日期与主档一致，返回物品 ID |
+| POST `/upgrade-routes/{id}/links` | `route-link 1` | `fromNodeId`、`toNodeId`、`relationType`，可选 `remark`，返回连线 ID |
+| PATCH `/upgrade-routes/{id}/links/{link_id}/relation` | `route-relation 1 9` | `relationType` 仅限 PARALLEL 或 ALTERNATIVE |
+| PATCH `/upgrade-routes/{id}/nodes/{node_id}/predecessor` | `route-predecessor 1 5` | `predecessorNodeId` 和 `insert` 必填。尽量携带原 `predecessorLinkId`，插入已有后继前用 true 并指定 `successorLinkId`，无后继用 false |
