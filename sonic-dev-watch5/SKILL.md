@@ -21,7 +21,7 @@ description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，�
 
 - `03-projects/` 放独立仓库，框架只跟踪占位文件。`05-apps/` 放随主仓库提交的应用，禁止嵌套仓库。项目标识统一以 `mi-watch` 开头，跨目录唯一。检查各仓库状态并分别提交。
 - `04-links/` 登记外部项目。按 `LINKING.md` 维护项目路径与最新源包，按 `SYNC.md` 核对并同步副本。手表工作区只管理 `04-links/` 的登记信息和 `00-artifacts/` 的交付副本。除非用户明确要求操作外部仓库，否则“所有项目”“所有分支”和批量检查、提交、合并、推送均排除链接项目的原仓库。按需只读核对发布来源，不修改外部源码、脚本或 Git 状态，不代为构建或发布。
-- 开发、签名、换机和交付前执行[签名与交付](references/delivery.md)。框架提供 `02-tools/check-signing.py` 时用它检查已有交付包。按目标应用和发行渠道分别判断，其他应用的备份缺项单独报告。
+- 开发、签名、换机和交付前执行[签名与交付](references/delivery.md)。签名密钥按包名存放在备份根，打包前先到备份根按包名查找清单并读该包目录的 `README.md`；口令从本机环境变量读取，读不到就提示需要设置的变量名。框架提供 `02-tools/check-signing.py` 时用它检查已有交付包。按目标应用和发行渠道分别判断，其他应用的备份缺项单独报告。
 - 交付到 `00-artifacts/<项目标识>/`，按 `01-docs/templates/APK_RELEASE.md` 配同名说明。核对版本、证书、对齐和源包与副本 SHA-256 后，仅替换同变体旧交付对。更新根索引，执行 `python 02-tools/check-workspace.py`。设备证据与待测项分开记录。
 - 工作区外的独立应用沿用其项目流程。用户指定独立目录时在指定目录开发。
 
@@ -37,7 +37,7 @@ description: "开发、修复或移植国行 Xiaomi Watch 5 的 Android APK，�
 ```
 
 - 缺项时只补对应参数。工作区用 -Workspace，JDK 用 -Jdk，SDK 用 -AndroidSdk，分开安装时用 -BuildTools 和 -PlatformJar，设备工具用 -AdbPath，签名备份根用 -SigningRoot。相对路径从命令运行目录解析。
-- 对应变量为 WATCH_WORKSPACE_ROOT、WATCH_JDK、WATCH_ANDROID_SDK、WATCH_BUILD_TOOLS、WATCH_PLATFORM_JAR、WATCH_ADB 和 WATCH_SIGNING_ROOT。优先使用显式参数和 WATCH_*，再查 JAVA_HOME、ANDROID_SDK_ROOT、ANDROID_HOME、PATH 及本机签名配置。切换 SDK 时同步确认工具版本。只有 -Configure 会写入当前进程和 Windows 用户环境，其他已启动的进程需要重新打开。密码、令牌和设备序列号不持久化。
+- 对应变量为 WATCH_WORKSPACE_ROOT、WATCH_JDK、WATCH_ANDROID_SDK、WATCH_BUILD_TOOLS、WATCH_PLATFORM_JAR、WATCH_ADB 和 WATCH_SIGNING_ROOT。优先使用显式参数和 WATCH_*，再查 JAVA_HOME、ANDROID_SDK_ROOT、ANDROID_HOME、PATH 及本机签名配置。切换 SDK 时同步确认工具版本。只有 -Configure 会写入当前进程和 Windows 用户环境，其他已启动的进程需要重新打开。令牌和设备序列号不持久化；签名口令由用户自己设置在本机环境变量 `WATCH_STORE_PASSWORD`（必要时 `WATCH_KEY_PASSWORD`），技能和脚本只读取、不记录、不代为保存。
 - ui、ble、port 检查构建工具，docs 只检查文档入口。路径存在不代表已构建、可签名或设备在线。未找到当前框架时按目标仓库规则处理，可显式传 -Workspace . 检查独立工程。旧资料仅按需通过 WATCH_HISTORY_ROOT 定位。
 - 当前设备知识库见工作区 `01-docs/xiaomi-watch5/README.md`。新建项目先运行 `python 02-tools/new-watch-app.py mi-watch-demo --mode main --package cn.example.watchdemo --title 示例 --dry-run`，用实际参数替换示例，确认未占用后去掉 --dry-run。main 随主仓库，independent 初始化独立仓库，已有外部项目按 04-links 登记。模板构建只产出未签名包，首次签名遵守 [签名与交付](references/delivery.md)。
 - 接收外部项目发布的产物前核对 WATCH_WORKSPACE_ROOT 指向预期工作树。已接入的同步脚本调用工作区 `02-tools/sync-external.py`，先预演再核对版本、来源和交付索引。没有脚本时按 `04-links/SYNC.md` 操作。
