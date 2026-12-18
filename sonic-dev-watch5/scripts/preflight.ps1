@@ -106,6 +106,12 @@ if ($Configure -and !$missingRequired.Count) {
         $value = Get-WatchPath $entry.Value
         $kind = if ($entry.Key -in 'WATCH_PLATFORM_JAR','WATCH_ADB') { 'Leaf' } else { 'Container' }
         if (!(Test-Path -LiteralPath $value -PathType $kind)) { throw "路径不可用：$($entry.Key)" }
+        if ($entry.Key -eq 'WATCH_SIGNING_ROOT') {
+            for ($dir = Get-Item -LiteralPath $value -Force; $dir; $dir = $dir.Parent) {
+                if ($dir.LinkType -in 'Junction','SymbolicLink') { throw '备份路径含目录链接，请指定真实目录' }
+                if (Test-Path -LiteralPath (Join-Path $dir.FullName '.git')) { throw '备份必须位于 Git 工作树外' }
+            }
+        }
         if ($entry.Key -eq 'WATCH_SIGNING_ROOT' -and ($value -eq $workspacePath -or $value.StartsWith($workspacePath + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase))) { throw '备份必须位于工作区外' }
     }
     foreach ($entry in $paths.GetEnumerator()) {
