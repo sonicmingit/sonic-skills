@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "DigiLedger 对外 Agent API",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "对外接口默认关闭。PC 系统设置生成 Token 并选择只读或读写权限。Token 仅保护 /api/open/**；内部管理页面与接口需保留在可信网络或已有网关认证之后。请求/响应字段为 camelCase，筛选参数为 snake_case。写请求无幂等保证，不应盲目自动重试。"
   },
   "servers": [
@@ -17,13 +17,234 @@
     }
   ],
   "paths": {
+    "/assets/batch": {
+      "patch": {
+        "operationId": "batchUpdateAssets",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AssetBatchUpdate"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships": {
+      "get": {
+        "operationId": "listMemberships",
+        "parameters": [
+          {"name": "keyword", "in": "query", "schema": {"type": "string", "maxLength": 200}},
+          {"name": "category_id", "in": "query", "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"name": "billing_type", "in": "query", "schema": {"type": "string", "enum": ["PERMANENT", "RECURRING", "ONE_TIME"]}},
+          {"name": "status", "in": "query", "schema": {"type": "string"}},
+          {
+            "name": "renewal_intent",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["NONE", "AUTO_RENEW", "PLANNED", "DO_NOT_RENEW", "STOPPED"]}
+          },
+          {"name": "page", "in": "query", "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 1000000}},
+          {"name": "page_size", "in": "query", "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 100}}
+        ],
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "post": {
+        "operationId": "createMembership",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipCreate"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/categories": {
+      "get": {
+        "operationId": "listMembershipCategories",
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/expiring": {
+      "get": {
+        "operationId": "listExpiringMemberships",
+        "parameters": [
+          {"name": "within_days", "in": "query", "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 365}},
+          {"name": "include_overdue", "in": "query", "schema": {"type": "boolean"}},
+          {"name": "include_muted", "in": "query", "schema": {"type": "boolean"}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 100}}
+        ],
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/summary": {
+      "get": {
+        "operationId": "getMembershipSummary",
+        "parameters": [
+          {"name": "date_from", "in": "query", "schema": {"type": "string", "format": "date"}},
+          {"name": "date_to", "in": "query", "schema": {"type": "string", "format": "date"}},
+          {"name": "category_id", "in": "query", "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"name": "billing_type", "in": "query", "schema": {"type": "string", "enum": ["PERMANENT", "RECURRING", "ONE_TIME"]}},
+          {"name": "granularity", "in": "query", "schema": {"type": "string", "enum": ["month", "year"]}}
+        ],
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/{id}": {
+      "get": {
+        "operationId": "getMembership",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "put": {
+        "operationId": "updateMembership",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipPatch"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteMembership",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/{id}/intent": {
+      "patch": {
+        "operationId": "setMembershipRenewalIntent",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipIntent"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/{id}/status": {
+      "patch": {
+        "operationId": "setMembershipStatus",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipStatusChange"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/{id}/records": {
+      "post": {
+        "operationId": "createMembershipRecord",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipRecordCreate"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/{id}/records/{record_id}": {
+      "put": {
+        "operationId": "updateMembershipRecord",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"name": "record_id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipRecordPatch"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteMembershipRecord",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"name": "record_id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/{id}/records/{record_id}/activate": {
+      "patch": {
+        "operationId": "activateMembershipRecord",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"name": "record_id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipActivation"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/memberships/{id}/records/{record_id}/exhaust": {
+      "patch": {
+        "operationId": "exhaustMembershipRecord",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}},
+          {"name": "record_id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64", "minimum": 1}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MembershipExhaust"}}}},
+        "responses": {
+          "200": {"description": "账本结果", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envelope"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
     "/assets/{id}/image": {
       "get": {
         "operationId":"getAssetImage",
-        "summary":"查看已绑定的本地封面或指定交易的图片附件，附件索引从 0 开始",
+        "summary":"查看已绑定的封面、主图或交易附件，主图和附件索引从 0 开始",
         "parameters":[
           {"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64","minimum":1}},
-          {"name":"kind","in":"query","schema":{"type":"string","enum":["cover","purchase","sale"],"default":"cover"}},
+          {"name":"kind","in":"query","schema":{"type":"string","enum":["cover","gallery","purchase","sale"],"default":"cover"}},
           {"name":"record_id","in":"query","schema":{"type":"integer","format":"int64","minimum":1,"description":"交易附件必填"}},
           {"name":"index","in":"query","schema":{"type":"integer","format":"int32","minimum":0,"default":0}}
         ],
@@ -1695,6 +1916,160 @@
       }
     },
     "schemas": {
+      "AssetBatchUpdate": {
+        "type": "object",
+        "properties": {
+          "assetIds": {"type": "array", "items": {"type": "integer", "format": "int64", "minimum": 1}, "minItems": 1},
+          "status": {"type": "string", "minLength": 1},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1},
+          "addTagIds": {"type": "array", "items": {"type": "integer", "format": "int64", "minimum": 1}},
+          "removeTagIds": {"type": "array", "items": {"type": "integer", "format": "int64", "minimum": 1}}
+        },
+        "required": ["assetIds"],
+        "minProperties": 2
+      },
+      "MembershipCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "maxLength": 200, "minLength": 1},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1},
+          "billingType": {"type": "string", "enum": ["PERMANENT", "RECURRING", "ONE_TIME"]},
+          "billingCycle": {"type": "string", "enum": ["NONE", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"]},
+          "cycleDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 3650},
+          "usePlatform": {"type": "string", "maxLength": 128},
+          "accountHint": {"type": "string", "maxLength": 200},
+          "loginAccount": {"type": "string", "maxLength": 128},
+          "loginEmail": {"type": "string", "maxLength": 200},
+          "loginPhone": {"type": "string", "maxLength": 64},
+          "quickLoginProviders": {"type": "array", "items": {"type": "string"}},
+          "quickLoginOther": {"type": "string", "maxLength": 100},
+          "seatLimit": {"type": "string", "maxLength": 100},
+          "icon": {"type": "string", "maxLength": 500},
+          "websiteUrl": {"type": "string", "maxLength": 500},
+          "externalNoteUrl": {"type": "string", "maxLength": 500},
+          "description": {"type": "string", "maxLength": 500},
+          "notes": {"type": "string", "maxLength": 10000},
+          "longTermUntil": {"type": "string", "format": "date"},
+          "remindEnabled": {"type": "boolean"},
+          "remindDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 365},
+          "clientRequestId": {"type": "string", "maxLength": 64},
+          "renewalIntent": {"type": "string", "enum": ["NONE", "AUTO_RENEW", "PLANNED", "DO_NOT_RENEW", "STOPPED"]},
+          "manualStatus": {"type": "string", "enum": ["STOPPED", "LOST"]},
+          "legacyFirstPurchaseDate": {"type": "string", "format": "date"},
+          "legacyExpireDate": {"type": "string", "format": "date"},
+          "initialRecord": {"$ref": "#/components/schemas/MembershipRecordCreate"}
+        },
+        "required": ["name", "billingType"]
+      },
+      "MembershipPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "maxLength": 200, "minLength": 1},
+          "categoryId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "billingType": {"type": "string", "enum": ["PERMANENT", "RECURRING", "ONE_TIME"], "nullable": true},
+          "billingCycle": {"type": "string", "enum": ["NONE", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"], "nullable": true},
+          "cycleDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 3650, "nullable": true},
+          "usePlatform": {"type": "string", "maxLength": 128, "nullable": true},
+          "accountHint": {"type": "string", "maxLength": 200, "nullable": true},
+          "loginAccount": {"type": "string", "maxLength": 128, "nullable": true},
+          "loginEmail": {"type": "string", "maxLength": 200, "nullable": true},
+          "loginPhone": {"type": "string", "maxLength": 64, "nullable": true},
+          "quickLoginProviders": {"type": "array", "items": {"type": "string"}, "nullable": true},
+          "quickLoginOther": {"type": "string", "maxLength": 100, "nullable": true},
+          "seatLimit": {"type": "string", "maxLength": 100, "nullable": true},
+          "icon": {"type": "string", "maxLength": 500, "nullable": true},
+          "websiteUrl": {"type": "string", "maxLength": 500, "nullable": true},
+          "externalNoteUrl": {"type": "string", "maxLength": 500, "nullable": true},
+          "description": {"type": "string", "maxLength": 500, "nullable": true},
+          "notes": {"type": "string", "maxLength": 10000, "nullable": true},
+          "longTermUntil": {"type": "string", "format": "date", "nullable": true},
+          "remindEnabled": {"type": "boolean", "nullable": true},
+          "remindDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 365, "nullable": true},
+          "currentExpireDate": {"type": "string", "format": "date", "nullable": true}
+        },
+        "minProperties": 1
+      },
+      "MembershipRecordCreate": {
+        "type": "object",
+        "properties": {
+          "recordType": {"type": "string", "enum": ["INITIAL", "RENEWAL", "UPGRADE", "TOPUP", "GIFT"]},
+          "planName": {"type": "string", "maxLength": 200},
+          "platformId": {"type": "integer", "format": "int64", "minimum": 1},
+          "purchaseDate": {"type": "string", "format": "date"},
+          "periodStart": {"type": "string", "format": "date"},
+          "periodEnd": {"type": "string", "format": "date"},
+          "periodDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 2147483647},
+          "billingCycleSnapshot": {"type": "string", "enum": ["NONE", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"]},
+          "extendsPeriod": {"type": "boolean"},
+          "isEnabled": {"type": "boolean"},
+          "activatedDate": {"type": "string", "format": "date"},
+          "exhaustedDate": {"type": "string", "format": "date"},
+          "originalAmount": {"type": "number"},
+          "currency": {"type": "string", "maxLength": 10},
+          "exchangeRate": {"type": "number"},
+          "amountCny": {"type": "number"},
+          "orderNo": {"type": "string", "maxLength": 100},
+          "purchaseUrl": {"type": "string", "maxLength": 1000},
+          "notes": {"type": "string", "maxLength": 10000},
+          "isCorrection": {"type": "boolean"},
+          "clientRequestId": {"type": "string", "maxLength": 64},
+          "applyToExpireDate": {"type": "boolean"},
+          "expectedCurrentExpireDate": {"type": "string", "format": "date"},
+          "resumeFromStopped": {"type": "boolean"},
+          "updateRenewalIntent": {"type": "string", "enum": ["NONE", "AUTO_RENEW", "PLANNED", "DO_NOT_RENEW", "STOPPED"]}
+        },
+        "required": ["recordType"]
+      },
+      "MembershipRecordPatch": {
+        "type": "object",
+        "properties": {
+          "recordType": {"type": "string", "enum": ["INITIAL", "RENEWAL", "UPGRADE", "TOPUP", "GIFT"]},
+          "planName": {"type": "string", "maxLength": 200, "nullable": true},
+          "platformId": {"type": "integer", "format": "int64", "minimum": 1, "nullable": true},
+          "purchaseDate": {"type": "string", "format": "date", "nullable": true},
+          "periodStart": {"type": "string", "format": "date", "nullable": true},
+          "periodEnd": {"type": "string", "format": "date", "nullable": true},
+          "periodDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 2147483647, "nullable": true},
+          "billingCycleSnapshot": {"type": "string", "enum": ["NONE", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"], "nullable": true},
+          "extendsPeriod": {"type": "boolean", "nullable": true},
+          "isEnabled": {"type": "boolean"},
+          "activatedDate": {"type": "string", "format": "date", "nullable": true},
+          "exhaustedDate": {"type": "string", "format": "date", "nullable": true},
+          "originalAmount": {"type": "number", "nullable": true},
+          "currency": {"type": "string", "maxLength": 10, "nullable": true},
+          "exchangeRate": {"type": "number", "nullable": true},
+          "amountCny": {"type": "number", "nullable": true},
+          "orderNo": {"type": "string", "maxLength": 100, "nullable": true},
+          "purchaseUrl": {"type": "string", "maxLength": 1000, "nullable": true},
+          "notes": {"type": "string", "maxLength": 10000, "nullable": true},
+          "isCorrection": {"type": "boolean", "nullable": true}
+        },
+        "minProperties": 1
+      },
+      "MembershipIntent": {
+        "type": "object",
+        "properties": {"renewalIntent": {"type": "string", "enum": ["NONE", "AUTO_RENEW", "PLANNED", "DO_NOT_RENEW", "STOPPED"]}},
+        "required": ["renewalIntent"]
+      },
+      "MembershipStatusChange": {
+        "type": "object",
+        "properties": {"status": {"type": "string", "enum": ["ACTIVE", "STOPPED", "LOST"]}},
+        "required": ["status"]
+      },
+      "MembershipActivation": {
+        "type": "object",
+        "properties": {
+          "activatedDate": {"type": "string", "format": "date"},
+          "periodDays": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 2147483647},
+          "billingCycleSnapshot": {"type": "string", "enum": ["NONE", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"]},
+          "periodEnd": {"type": "string", "format": "date"}
+        }
+      },
+      "MembershipExhaust": {
+        "type": "object",
+        "properties": {"exhaustedDate": {"type": "string", "format": "date", "nullable": true}},
+        "required": ["exhaustedDate"]
+      },
       "IntakePage": {
         "type":"object",
         "properties":{
@@ -2160,6 +2535,11 @@
       "AssetCreate": {
         "type": "object",
         "properties": {
+          "imageUrls": {
+            "type": "array",
+            "description": "完整主图列表。空数组配合 coverImageUrl: null 可清空封面和主图。",
+            "items": {"type": "string", "minLength": 1, "maxLength": 500}
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -2277,6 +2657,11 @@
       "AssetPatch": {
         "type": "object",
         "properties": {
+          "imageUrls": {
+            "type": "array",
+            "description": "完整主图列表。空数组配合 coverImageUrl: null 可清空封面和主图。",
+            "items": {"type": "string", "minLength": 1, "maxLength": 500}
+          },
           "name": {
             "type": "string",
             "minLength": 1,

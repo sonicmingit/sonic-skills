@@ -2,7 +2,7 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-12-18**。当前共 **21 个技能**。
+最后更新：**2026-12-23**。当前共 **21 个技能**。
 
 ## 分类与命名
 
@@ -57,7 +57,7 @@
 | sonic-svc-3D打印机状态 | [sonic-svc-printer-status](sonic-svc-printer-status/SKILL.md) | 通过 Home Assistant 查询拓竹 H2C 和 A1Mini 状态，区分未知与估计状态，按需附图发送。 |
 | sonic-svc-家庭控制台 | [sonic-svc-hass-console](sonic-svc-hass-console/SKILL.md) | 配置 HASS 家庭控制台的设备、房间与 3D 户型实体，覆盖已确认实体清单、房间归属、黑白名单及户型模型与 HA 实体的绑定。 |
 | sonic-svc-耗材管理 | [sonic-svc-spoolman](sonic-svc-spoolman/SKILL.md) | 使用 Spoolman MCP 或开放 API 入库、补录采购与色值、记录耗材消耗及设备维护。 |
-| sonic-svc-数码账本 | [sonic-svc-digiledger](sonic-svc-digiledger/SKILL.md) | 通过 DigiLedger MCP 或开放 API 核对并补录购销记录、分析心愿价格、确认购买转物品，以及创建和维护升级路线图。 |
+| sonic-svc-数码账本 | [sonic-svc-digiledger](sonic-svc-digiledger/SKILL.md) | 通过 DigiLedger MCP 或开放 API 核对并补录购销记录、批量维护物品和主图、管理数字会员和续费流水，以及维护心愿与升级路线。 |
 
 ### ops：运行维护
 

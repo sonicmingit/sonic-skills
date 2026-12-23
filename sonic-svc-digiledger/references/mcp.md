@@ -41,7 +41,7 @@ MCP 与 DigiLedger Skill 共用账本、统计和图库服务。
 | 统计与升级路线 | `get_dashboard_summary`、`get_spending`、`list_upgrade_routes`、`get_upgrade_route_graph` | `create_upgrade_route`、`update_upgrade_route`、`delete_upgrade_route`、`add_upgrade_node`、`update_upgrade_node`、`delete_upgrade_node`、`add_upgrade_link`、`change_upgrade_relation`、`change_upgrade_predecessor`、`delete_upgrade_link` |
 | 图片 | `get_asset_image`、`search_cover_images`、`preview_cover`、`search_mtphotos`、`get_mtphotos_thumbnail` | `save_cover`、`upload_image`、`import_mtphotos_image` |
 
-当前版本的只读模式提供 20 个工具，读写模式提供 46 个工具。服务器逐次检查写权限。权限或后端版本变更后刷新客户端工具列表。
+当前版本的只读模式提供 25 个工具，读写模式提供 62 个工具。服务器逐次检查写权限。权限或后端版本变更后刷新客户端工具列表。
 以当前连接的 `tools/list` 为准。工具参数见其 JSON Schema，业务字段见 [API 指南](api.md)。
 成功结果通常在 `content` 中返回 JSON 文本，`get_mtphotos_thumbnail` 和 `get_asset_image` 返回 MCP 图片。`preview_cover` 返回 JPEG 方图及 `sha256=…` 文本。失败时 `isError: true`。
 新增物品、购买记录和心愿返回 `{"id":42}`。新增和编辑出售返回出售明细。图片上传或导入返回 `objectKey` 和 `url`。
@@ -98,3 +98,26 @@ Agent API 1.4 新增以下读写工具。示例 ID、金额和日期须替换为
 | `change_upgrade_relation` | `{"id":1,"link_id":9,"patch":{"relationType":"ALTERNATIVE"}}` |
 | `change_upgrade_predecessor` | `{"id":1,"node_id":5,"patch":{"predecessorNodeId":3,"insert":false,"predecessorLinkId":7}}` |
 | `delete_upgrade_link` | `{"id":1,"link_id":9}` |
+
+## 数字会员与物品批量操作
+
+Agent API 1.5 支持以下调用。示例 ID、金额及日期需替换为核实值。完整流程见 [数字会员](api.md#数字会员) 与 [物品批量修改及多主图](api.md#批量修改与主图)。
+
+| 工具 | 参数示例 |
+| --- | --- |
+| `batch_update_assets` | `{"assetIds":[12,15],"addTagIds":[7],"removeTagIds":[9]}` |
+| `update_asset` | `{"id":12,"patch":{"imageUrls":["uploads/front.jpg","uploads/side.jpg"],"coverImageUrl":"uploads/front.jpg"}}` |
+| `get_asset_image` | `{"id":12,"kind":"gallery","index":1}` |
+| `list_memberships` | `{"keyword":"会员名","billing_type":"RECURRING","page":1,"page_size":20}` |
+| `get_membership`、`list_membership_categories` | 会员详情传 `{"id":4}`，分类列表传 `{}` |
+| `list_expiring_memberships` | `{"within_days":30,"include_overdue":true}` |
+| `get_membership_summary` | `{"date_from":"2026-01-01","date_to":"2026-12-31","granularity":"month"}` |
+| `create_membership` | `{"name":"会员名","billingType":"RECURRING","billingCycle":"MONTHLY","clientRequestId":"单次操作唯一标识"}` |
+| `update_membership` | `{"id":4,"patch":{"currentExpireDate":"2027-01-23"}}` |
+| `set_membership_renewal_intent` | `{"id":4,"intent":{"renewalIntent":"PLANNED"}}` |
+| `set_membership_status` | `{"id":4,"status":{"status":"STOPPED"}}` |
+| `create_membership_record` | `{"id":4,"record":{"recordType":"RENEWAL","purchaseDate":"2026-12-23","originalAmount":25,"currency":"CNY","isEnabled":false,"clientRequestId":"本次续费唯一标识"}}` |
+| `update_membership_record` | `{"id":4,"record_id":11,"patch":{"notes":"已核对订单"}}` |
+| `activate_membership_record` | `{"id":4,"record_id":11,"activation":{"activatedDate":"2026-12-23"}}` |
+| `exhaust_membership_record` | `{"id":5,"record_id":12,"patch":{"exhaustedDate":"2026-12-23"}}` |
+| `delete_membership`、`delete_membership_record` | 按用户明确要求删除，分别传 `{"id":4}` 或 `{"id":4,"record_id":11}` |

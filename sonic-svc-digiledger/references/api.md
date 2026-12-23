@@ -230,3 +230,29 @@ Agent 使用 Token 不能变更 Token 设置或启用权限；这些由 PC 系�
 | PATCH `/upgrade-routes/{id}/links/{link_id}/relation` | `route-relation 1 9` | `relationType` 仅限 PARALLEL 或 ALTERNATIVE |
 | DELETE `/upgrade-routes/{id}/links/{link_id}` | `route-link-delete 1 9` | 无请求体 |
 | PATCH `/upgrade-routes/{id}/nodes/{node_id}/predecessor` | `route-predecessor 1 5` | `predecessorNodeId` 和 `insert` 必填。尽量携带原 `predecessorLinkId`，插入已有后继前用 true 并指定 `successorLinkId`，无后继用 false |
+
+## 批量修改与主图
+
+- `PATCH /assets/batch` 对应 `batch-update --json-file <文件>`。请求示例为 `{"assetIds":[12,15],"categoryId":3,"addTagIds":[7],"removeTagIds":[9]}`，可选 `status`，至少指定一项实际改动。状态操作只改主档，交易需要用购买或出售工具登记。按最终目标区分新增与移除标签。分类调整沿用前代及路线约束，若服务拒绝，先核对关联再决定如何处理。
+- `POST /assets`、`PATCH /assets/{id}` 支持 `imageUrls`。详情的 `imageUrls` 包含封面及其它主图，封面排在首位。提交图片组时传完整列表，显式指定的 `coverImageUrl` 必须在组内。省略封面时，已有封面仍在组内就沿用，否则选第一张。传空数组清空主图组，清空时可显式传 `"coverImageUrl":null`。只改封面时可仅提交 `coverImageUrl`。
+- 通过 `asset-image 12 --kind gallery --index 1 --output side.jpg` 按零基索引读取存储在账本里的主图。主图字段用于实物，交易照片走购买或出售附件。新增或替换图片前先确认用途和预览。
+
+## 数字会员
+
+| 开放 API | 脚本命令 |
+| --- | --- |
+| `GET /memberships`、`GET /memberships/{id}`、`GET /memberships/categories` | `membership-list`、`membership-get <id>`、`membership-categories` |
+| `GET /memberships/expiring`、`GET /memberships/summary` | `membership-expiring`、`membership-summary` |
+| `POST /memberships`、`PUT /memberships/{id}`、`DELETE /memberships/{id}` | `membership-create`、`membership-update <id>`、`membership-delete <id>` |
+| `PATCH /memberships/{id}/intent`、`PATCH /memberships/{id}/status` | `membership-intent <id>`、`membership-status <id>` |
+| `POST /memberships/{id}/records` | `membership-record-create <id>` |
+| `PUT /memberships/{id}/records/{record_id}`、`DELETE /memberships/{id}/records/{record_id}` | `membership-record-update <id> <record_id>`、`membership-record-delete <id> <record_id>` |
+| `PATCH /memberships/{id}/records/{record_id}/activate`、`PATCH /memberships/{id}/records/{record_id}/exhaust` | `membership-record-activate <id> <record_id>`、`membership-record-exhaust <id> <record_id>` |
+
+有请求体的命令使用 `--json-file <文件>`。查询分类使用会员分类 ID，流水的购买平台使用 `list_platforms` / `dict platforms`。字段类型详见 [OpenAPI](openapi.json)。
+
+- 建档区分永久制 `PERMANENT`、周期制 `RECURRING`、单购 `ONE_TIME`。周期会员核对 `billingCycle`，自定义周期同时核对 `cycleDays`。已知首笔交易时可连同 `initialRecord` 一次提交。流水类型为 `INITIAL`、`RENEWAL`、`UPGRADE`、`TOPUP`、`GIFT`。创建会员或流水时填稳定的 `clientRequestId`，超时先回读，必要时用相同 ID 重试。
+- 流水记录真实 `purchaseDate`、`originalAmount` 与 `currency`。汇率未知时保留待换算，用汇总中的缺金额、待换算计数说明统计范围。`granularity` 支持 `month` 或 `year`。
+- 对周期会员，续费前读取 `currentExpireDate`，已知时用 `expectedCurrentExpireDate` 校验。已启用的续费必须填 `periodStart` 和最后有效日 `periodEnd`。只补历史账时核对是否需要 `applyToExpireDate: false`。启用待生效流水时读取当前到期日和原流水，确认 `activatedDate`、周期和生效后的到期日。省略启用日期采用服务端当天。已启用流水无法切回待生效。开启 `AUTO_RENEW` 会允许 DigiLedger 到期自动生成续费流水，存在待生效周期流水时服务会拒绝。单独改到期日用会员主档的 `currentExpireDate`，修正或删除旧流水后回读到期日。
+- 单购的首购或充值可用 `exhaustedDate` 标记用完，显式传 `null` 撤销。手动状态只用 `STOPPED`、`LOST` 或 `ACTIVE`，后者交回系统推导。删除会员会一并删除其流水，调用前查详情并确认用户明确要求。
+- 会员批量导入导出、分类和登录选项维护、明文授权码查看使用 PC 数字会员界面。

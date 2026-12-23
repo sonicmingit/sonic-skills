@@ -1,4 +1,4 @@
 interface:
   display_name: "sonic-svc-数码账本"
-  short_description: "识图录账、核对购销、分析心愿价格与换机成本、创建与维护升级路线图"
+  short_description: "识图录账、批量维护物品、管理数字会员、分析心愿价格和换机成本"
   default_prompt: "使用 $sonic-svc-数码账本 核对商品照片和购销记录，找好封面，列出拟填信息和缺项，待我确认后再录入。"

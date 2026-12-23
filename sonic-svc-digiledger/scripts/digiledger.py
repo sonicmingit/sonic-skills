@@ -54,13 +54,14 @@ def build_parser():
     ))
     command("inspect", "GET", "/assets/inspect", "查重并批量检查缺项", options=(
         ("--keyword", {}), ("--after-id", {"type": positive_id}), ("--page-size", {"type": int, "default": 50})))
-    command("asset-image", "GET", "/assets/{id}/image", "查看已有封面或交易图片", ids=("id",), options=(
-        ("--kind", {"choices": ("cover", "purchase", "sale"), "default": "cover"}),
+    command("asset-image", "GET", "/assets/{id}/image", "查看封面、主图或交易图片", ids=("id",), options=(
+        ("--kind", {"choices": ("cover", "gallery", "purchase", "sale"), "default": "cover"}),
         ("--record-id", {"type": positive_id}), ("--index", {"type": int, "default": 0}))
     ).add_argument("--output", type=Path, required=True)
     command("get", "GET", "/assets/{id}", "查询物品及购买、出售详情", ids=("id",))
     command("create", "POST", "/assets", "新增物品", body=True)
     command("patch", "PATCH", "/assets/{id}", "局部编辑物品", ids=("id",), body=True)
+    command("batch-update", "PATCH", "/assets/batch", "批量修改物品状态、分类和标签", body=True)
     command("delete", "DELETE", "/assets/{id}", "删除物品", ids=("id",))
     command("dict", "GET", "/dict/{kind}", "查询分类、品牌、平台或标签").add_argument(
         "kind", choices=("categories", "brands", "platforms", "tags"))
@@ -78,6 +79,33 @@ def build_parser():
         item_path = base_path + "/{" + record_id + "}"
         command(record + "-patch", "PATCH", item_path, "局部编辑" + label + "记录", ids=("id", record_id), body=True)
         command(record + "-delete", "DELETE", item_path, "删除" + label + "记录", ids=("id", record_id))
+
+    membership = "/memberships"
+    membership_id = membership + "/{id}"
+    membership_records = membership_id + "/records"
+    membership_record = membership_records + "/{record_id}"
+    member_filters = (("--category-id", {"type": positive_id}), ("--billing-type", {}))
+    command("membership-list", "GET", membership, "分页查询数字会员",
+            options=member_filters + PAGE_ARGS + (("--keyword", {}), ("--status", {}), ("--renewal-intent", {})))
+    command("membership-get", "GET", membership_id, "查询会员详情与流水", ids=("id",))
+    command("membership-categories", "GET", membership + "/categories", "查询会员分类")
+    command("membership-expiring", "GET", membership + "/expiring", "查询即将到期及逾期的会员",
+            options=(("--within-days", {"type": int}), ("--limit", {"type": int}),
+                     ("--include-overdue", {"choices": ("true", "false")}),
+                     ("--include-muted", {"choices": ("true", "false")})))
+    command("membership-summary", "GET", membership + "/summary", "查询会员支出统计",
+            options=member_filters + (("--date-from", {}), ("--date-to", {}), ("--granularity", {"choices": ("month", "year")})))
+    command("membership-create", "POST", membership, "创建数字会员与可选首笔流水", body=True)
+    command("membership-update", "PUT", membership_id, "局部编辑数字会员", ids=("id",), body=True)
+    command("membership-intent", "PATCH", membership_id + "/intent", "修改续费意向", ids=("id",), body=True)
+    command("membership-status", "PATCH", membership_id + "/status", "修改会员手动状态", ids=("id",), body=True)
+    command("membership-delete", "DELETE", membership_id, "删除会员及其流水", ids=("id",))
+    command("membership-record-create", "POST", membership_records, "新增会员消费流水", ids=("id",), body=True)
+    record_ids = ("id", "record_id")
+    command("membership-record-update", "PUT", membership_record, "局部修正会员流水", ids=record_ids, body=True)
+    command("membership-record-activate", "PATCH", membership_record + "/activate", "启用待生效流水", ids=record_ids, body=True)
+    command("membership-record-exhaust", "PATCH", membership_record + "/exhaust", "设置或撤销额度用完日期", ids=record_ids, body=True)
+    command("membership-record-delete", "DELETE", membership_record, "删除指定会员流水", ids=record_ids)
 
     command("wishlist-list", "GET", "/wishlist", "查询心愿单", options=(
         ("--status", {"choices": ("未购买", "已购买")}),))
@@ -185,10 +213,12 @@ def call(args):
     if args.command == "cover-preview" and args.file:
         return local_cover(args)
     if args.command == "asset-image":
-        if args.index < 0 or (args.kind == "cover" and (args.record_id or args.index)):
-            raise ValueError("封面只需物品 ID，附件索引从 0 开始")
-        if args.kind != "cover" and not args.record_id:
+        if args.index < 0 or (args.kind == "cover" and args.index):
+            raise ValueError("封面索引只能为 0，主图及附件索引从 0 开始")
+        if args.kind in ("purchase", "sale") and not args.record_id:
             raise ValueError("交易图片需要 --record-id")
+        if args.kind in ("cover", "gallery") and args.record_id:
+            raise ValueError("封面和主图无需 --record-id")
     image_request = args.command in ("asset-image", "cover-preview", "mtphotos-thumbnail")
     base = os.environ.get("DIGILEDGER_API_URL", "").strip().rstrip("/")
     token = os.environ.get("DIGILEDGER_API_TOKEN", "").strip()
