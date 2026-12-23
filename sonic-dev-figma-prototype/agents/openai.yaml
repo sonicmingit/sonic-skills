@@ -1,0 +1,4 @@
+interface:
+  display_name: "sonic-dev-Figma原型开发"
+  short_description: "从本地需求编写到 Figma 原型交接、MCP 实现与逐项验收"
+  default_prompt: "使用 $sonic-dev-figma-prototype 根据当前项目整理需求并生成给 Figma Agent 的设计文档。"

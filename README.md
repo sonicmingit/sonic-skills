@@ -2,14 +2,14 @@
 
 这里集中维护 Sonic 创建或定制的 Agent 技能，涵盖开发、工具使用、自部署服务操作及运行维护。每个技能独立存放，具体使用条件和步骤见对应的 `SKILL.md`。
 
-最后更新：**2026-12-23**。当前共 **21 个技能**。
+最后更新：**2026-12-23**。当前共 **22 个技能**。
 
 ## 分类与命名
 
 | 类别 | 数量 | 适用范围 |
 |---|---:|---|
 | `rules` | 3 | 规范、约定、创建与维护流程 |
-| `dev` | 4 | 应用或固件开发、移植与调试 |
+| `dev` | 5 | 应用或固件开发、移植与调试 |
 | `use` | 7 | 通用工具、外部平台和设备操作 |
 | `svc` | 4 | 自部署服务的业务操作 |
 | `ops` | 3 | 服务部署、升级、备份、恢复与排错 |
@@ -33,6 +33,7 @@
 
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
+| sonic-dev-Figma原型开发 | [sonic-dev-figma-prototype](sonic-dev-figma-prototype/SKILL.md) | 从本地需求生成 Figma 设计任务书，按定稿通过 MCP 实现与验收。 |
 | sonic-dev-Java开发规范 | [sonic-dev-java](sonic-dev-java/SKILL.md) | 本地阿里手册、Java 编码与交付规则、项目架构索引、开发文档模板、Codex 分工及确认后代码审查。 |
 | sonic-dev-AIPassport开发规范 | [sonic-dev-ai-passport](sonic-dev-ai-passport/SKILL.md) | 整合 AI Passport 原五个技能、Sonic 工作区交付产物与离线校验、模型评估、中文 UI、通用 Web 配置模板及授权固件验收。 |
 | sonic-dev-SD2开发指南 | [sonic-dev-sd2](sonic-dev-sd2/SKILL.md) | 为 ESP8266 SD2 桌面小电视开发或移植固件，查询硬件引脚、排查刷写与显示故障，并按工作区规范管理交付产物、外部接入与离线校验。 |
