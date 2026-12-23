@@ -33,7 +33,7 @@
 
 | 技能名称 | 目录与文档 | 用途 |
 |---|---|---|
-| sonic-dev-Figma原型开发 | [sonic-dev-figma-prototype](sonic-dev-figma-prototype/SKILL.md) | 从本地需求生成 Figma 设计任务书，按定稿通过 MCP 实现与验收。 |
+| sonic-dev-Figma原型开发 | [sonic-dev-figma-prototype](sonic-dev-figma-prototype/SKILL.md) | 生成 Figma 任务书与提示词，按难度推荐模型并控制积分消耗，按定稿通过 MCP 实现与验收。 |
 | sonic-dev-Java开发规范 | [sonic-dev-java](sonic-dev-java/SKILL.md) | 本地阿里手册、Java 编码与交付规则、项目架构索引、开发文档模板、Codex 分工及确认后代码审查。 |
 | sonic-dev-AIPassport开发规范 | [sonic-dev-ai-passport](sonic-dev-ai-passport/SKILL.md) | 整合 AI Passport 原五个技能、Sonic 工作区交付产物与离线校验、模型评估、中文 UI、通用 Web 配置模板及授权固件验收。 |
 | sonic-dev-SD2开发指南 | [sonic-dev-sd2](sonic-dev-sd2/SKILL.md) | 为 ESP8266 SD2 桌面小电视开发或移植固件，查询硬件引脚、排查刷写与显示故障，并按工作区规范管理交付产物、外部接入与离线校验。 |
